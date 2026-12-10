@@ -1,44 +1,44 @@
 {{define "content"}}
 <main class="page">
   <nav class="navbar">
-    <a class="back" href="/"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2L2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Semua</a>
+    <a class="back" href="/"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2L2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>All</a>
     {{if not .Locked}}
-    <form method="post" action="/f/{{.Friend.Slug}}/lock"><button class="link-btn" type="submit">Kunci</button></form>
+    <form method="post" action="/f/{{.Friend.Slug}}/lock"><button class="link-btn" type="submit">Lock</button></form>
     {{end}}
   </nav>
 
   {{if .Locked}}
   <section class="lock">
     <span class="avatar avatar-lg" style="--h: {{hue .Friend.Name}}">{{initial .Friend.Name}}</span>
-    <h1 class="title-1">Untuk {{.Friend.Name}}</h1>
-    <p class="lede">Ada surat buat kamu. Masukkan password-nya dulu.</p>
+    <h1 class="title-1">For {{.Friend.Name}}</h1>
+    <p class="lede">There’s a letter waiting for you. Enter your password to open it.</p>
     <form class="lock-form" method="post" action="/f/{{.Friend.Slug}}/unlock">
       <label class="sr-only" for="pw">Password</label>
       <input class="field{{if .Error}} field-error{{end}}" id="pw" name="password" type="password" placeholder="Password" autocomplete="current-password" required autofocus {{if .Error}}aria-describedby="pw-err" aria-invalid="true"{{end}}>
-      {{if .Error}}<p id="pw-err" class="error-text">Password-nya belum pas. Coba lagi.</p>{{end}}
-      {{if .Friend.Hint}}<p class="hint">Petunjuk: {{.Friend.Hint}}</p>{{end}}
-      <button class="btn btn-primary" type="submit">Buka Surat</button>
+      {{if .Error}}<p id="pw-err" class="error-text">That’s not quite it. Try again.</p>{{end}}
+      {{if .Friend.Hint}}<p class="hint">Hint: {{.Friend.Hint}}</p>{{end}}
+      <button class="btn btn-primary" type="submit">Open Letter</button>
     </form>
   </section>
   {{else}}
   <article class="letter reveal">
     <p class="letter-date">{{date .Friend.CreatedAt}}</p>
-    <p class="letter-greet">Untuk {{.Friend.Name}},</p>
+    <p class="letter-greet">Dear {{.Friend.Name}},</p>
     {{range paras .Friend.Letter}}<p>{{.}}</p>{{end}}
     <p class="letter-sign">— {{sender}}</p>
   </article>
 
   <section id="balasan" class="reply" aria-labelledby="reply-h">
-    <h2 id="reply-h" class="title-2">Balas suratku</h2>
-    {{if .Sent}}<p class="banner" role="status">Terkirim. Makasih udah nulis balik 🤍</p>{{end}}
+    <h2 id="reply-h" class="title-2">Write back</h2>
+    {{if .Sent}}<p class="banner" role="status">Sent. Thank you for writing back 🤍</p>{{end}}
     <form method="post" action="/f/{{.Friend.Slug}}/reply" class="reply-form">
-      <label class="sr-only" for="body">Balasanmu</label>
-      <textarea class="field textarea" id="body" name="body" rows="6" maxlength="10000" placeholder="Tulis apa aja…" required></textarea>
-      <button class="btn btn-primary" type="submit">Kirim Balasan</button>
+      <label class="sr-only" for="body">Your reply</label>
+      <textarea class="field textarea" id="body" name="body" rows="6" maxlength="10000" placeholder="Write anything…" required></textarea>
+      <button class="btn btn-primary" type="submit">Send Reply</button>
     </form>
 
     {{if .Replies}}
-    <h3 class="section-header">Yang udah kamu kirim</h3>
+    <h3 class="section-header">What you’ve sent</h3>
     <ul class="list">
       {{range .Replies}}
       <li class="cell"><p class="cell-meta">{{date .CreatedAt}}</p>{{range paras .Body}}<p>{{.}}</p>{{end}}</li>

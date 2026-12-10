@@ -3,65 +3,65 @@
   {{if .Login}}
   <section class="lock">
     <div class="cube" aria-hidden="true"></div>
-    <h1 class="title-1">Meja Tulis</h1>
+    <h1 class="title-1">Writing Desk</h1>
     {{if .Disabled}}
-    <p class="lede">Set <code>ADMIN_PASSWORD</code> di environment dulu, lalu restart server.</p>
+    <p class="lede">Set <code>ADMIN_PASSWORD</code> in the environment, then restart the server.</p>
     {{else}}
-    <p class="lede">Khusus yang nulis surat.</p>
+    <p class="lede">For the letter writer only.</p>
     <form class="lock-form" method="post" action="/admin/login">
-      <label class="sr-only" for="pw">Password admin</label>
+      <label class="sr-only" for="pw">Admin password</label>
       <input class="field{{if .Error}} field-error{{end}}" id="pw" name="password" type="password" placeholder="Password" autocomplete="current-password" required autofocus>
-      {{if .Error}}<p class="error-text">Password salah.</p>{{end}}
-      <button class="btn btn-primary" type="submit">Masuk</button>
+      {{if .Error}}<p class="error-text">Wrong password.</p>{{end}}
+      <button class="btn btn-primary" type="submit">Sign In</button>
     </form>
     {{end}}
   </section>
   {{else}}
   <nav class="navbar">
-    <a class="back" href="/"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2L2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Lihat situs</a>
-    <form method="post" action="/admin/logout"><button class="link-btn" type="submit">Keluar</button></form>
+    <a class="back" href="/"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2L2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>View Site</a>
+    <form method="post" action="/admin/logout"><button class="link-btn" type="submit">Sign Out</button></form>
   </nav>
-  <h1 class="large-title">Meja Tulis</h1>
-  {{if .Notice}}<p class="banner" role="status">Surat {{.Notice}}.</p>{{end}}
+  <h1 class="large-title">Writing Desk</h1>
+  {{if .Notice}}<p class="banner" role="status">Letter {{.Notice}}.</p>{{end}}
 
   <div class="admin-grid">
     <section aria-labelledby="new-h">
-      <h2 id="new-h" class="section-header">Surat baru</h2>
+      <h2 id="new-h" class="section-header">New letter</h2>
       <form class="card form" method="post" action="/admin/friends">
-        <label>Nama teman<input class="field" name="name" required maxlength="60"></label>
+        <label>Friend’s name<input class="field" name="name" required maxlength="60"></label>
         <label>Password<input class="field" name="password" required autocomplete="new-password"></label>
-        <label>Petunjuk password <span class="opt">(opsional)</span><input class="field" name="hint" maxlength="120"></label>
-        <label>Isi surat<textarea class="field textarea letter-input" name="letter" rows="12" placeholder="Pisahkan paragraf dengan satu baris kosong."></textarea></label>
-        <button class="btn btn-primary" type="submit">Simpan Surat</button>
+        <label>Password hint <span class="opt">(optional)</span><input class="field" name="hint" maxlength="120"></label>
+        <label>Letter<textarea class="field textarea letter-input" name="letter" rows="12" placeholder="Separate paragraphs with a blank line."></textarea></label>
+        <button class="btn btn-primary" type="submit">Save Letter</button>
       </form>
     </section>
 
     <div>
       <section aria-labelledby="f-h">
-        <h2 id="f-h" class="section-header">Teman ({{len .Friends}})</h2>
+        <h2 id="f-h" class="section-header">Friends ({{len .Friends}})</h2>
         {{if .Friends}}
         <ul class="list">
           {{range .Friends}}
           <li><a class="row" href="/admin/friends/{{.ID}}">
             <span class="avatar" style="--h: {{hue .Name}}">{{initial .Name}}</span>
             <span class="row-text"><span class="row-title">{{.Name}}</span>
-            <span class="row-sub">/f/{{.Slug}} · {{if .OpenedAt.Valid}}dibuka{{else}}belum dibuka{{end}} · {{.ReplyCount}} balasan</span></span>
+            <span class="row-sub">/f/{{.Slug}} · {{if .OpenedAt.Valid}}opened{{else}}not opened{{end}} · {{.ReplyCount}} replies</span></span>
             <svg class="chevron" viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </a></li>
           {{end}}
         </ul>
-        {{else}}<p class="empty">Belum ada. Tulis yang pertama di samping.</p>{{end}}
+        {{else}}<p class="empty">None yet. Write the first one.</p>{{end}}
       </section>
 
       <section aria-labelledby="r-h">
-        <h2 id="r-h" class="section-header">Balasan masuk</h2>
+        <h2 id="r-h" class="section-header">Replies</h2>
         {{if .Replies}}
         <ul class="list">
           {{range .Replies}}
           <li class="cell"><p class="cell-meta"><strong>{{.Friend}}</strong> · {{date .CreatedAt}}</p>{{range paras .Body}}<p>{{.}}</p>{{end}}</li>
           {{end}}
         </ul>
-        {{else}}<p class="empty">Belum ada balasan.</p>{{end}}
+        {{else}}<p class="empty">No replies yet.</p>{{end}}
       </section>
     </div>
   </div>

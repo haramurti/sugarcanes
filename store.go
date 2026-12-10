@@ -64,7 +64,7 @@ var nonSlug = regexp.MustCompile(`[^a-z0-9]+`)
 func slugify(s string) string {
 	s = strings.Trim(nonSlug.ReplaceAllString(strings.ToLower(s), "-"), "-")
 	if s == "" {
-		s = "teman"
+		s = "friend"
 	}
 	return s
 }
@@ -109,7 +109,7 @@ func (f *Friend) CheckPassword(pw string) bool {
 
 func (s *Store) CreateFriend(name, hint, password, letter string) (*Friend, error) {
 	if strings.TrimSpace(name) == "" || password == "" {
-		return nil, errors.New("nama dan password wajib diisi")
+		return nil, errors.New("name and password are required")
 	}
 	h, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
@@ -136,7 +136,7 @@ func (s *Store) CreateFriend(name, hint, password, letter string) (*Friend, erro
 
 func (s *Store) UpdateFriend(id int64, name, hint, password, letter string) error {
 	if strings.TrimSpace(name) == "" {
-		return errors.New("nama wajib diisi")
+		return errors.New("name is required")
 	}
 	if _, err := s.db.Exec(`UPDATE friends SET name = ?, hint = ?, letter = ? WHERE id = ?`,
 		strings.TrimSpace(name), strings.TrimSpace(hint), letter, id); err != nil {
@@ -165,10 +165,10 @@ func (s *Store) MarkOpened(id int64) {
 func (s *Store) AddReply(friendID int64, body string) error {
 	body = strings.TrimSpace(body)
 	if body == "" {
-		return errors.New("balasannya masih kosong")
+		return errors.New("your reply is empty")
 	}
 	if len(body) > 10000 {
-		return errors.New("balasannya kepanjangan (maks 10.000 karakter)")
+		return errors.New("your reply is too long (max 10,000 characters)")
 	}
 	_, err := s.db.Exec(`INSERT INTO replies (friend_id, body) VALUES (?, ?)`, friendID, body)
 	return err

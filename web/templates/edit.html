@@ -1,30 +1,30 @@
 {{define "content"}}
 <main class="page page-wide">
   <nav class="navbar">
-    <a class="back" href="/admin"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2L2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Meja Tulis</a>
-    <a class="link-btn" href="/f/{{.Friend.Slug}}" target="_blank" rel="noopener">Buka halaman</a>
+    <a class="back" href="/admin"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2L2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Writing Desk</a>
+    <a class="link-btn" href="/f/{{.Friend.Slug}}" target="_blank" rel="noopener">Open Page</a>
   </nav>
   <h1 class="large-title">{{.Friend.Name}}</h1>
 
   <div class="admin-grid">
     <form class="card form" method="post" action="/admin/friends/{{.Friend.ID}}">
-      <label>Nama teman<input class="field" name="name" value="{{.Friend.Name}}" required maxlength="60"></label>
-      <label>Password baru <span class="opt">(kosongkan kalau tetap)</span><input class="field" name="password" autocomplete="new-password"></label>
-      <label>Petunjuk password<input class="field" name="hint" value="{{.Friend.Hint}}" maxlength="120"></label>
-      <label>Isi surat<textarea class="field textarea letter-input" name="letter" rows="16">{{.Friend.Letter}}</textarea></label>
-      <button class="btn btn-primary" type="submit">Simpan Perubahan</button>
+      <label>Friend’s name<input class="field" name="name" value="{{.Friend.Name}}" required maxlength="60"></label>
+      <label>New password <span class="opt">(leave blank to keep)</span><input class="field" name="password" autocomplete="new-password"></label>
+      <label>Password hint<input class="field" name="hint" value="{{.Friend.Hint}}" maxlength="120"></label>
+      <label>Letter<textarea class="field textarea letter-input" name="letter" rows="16">{{.Friend.Letter}}</textarea></label>
+      <button class="btn btn-primary" type="submit">Save Changes</button>
     </form>
 
     <div>
-      <h2 class="section-header">Balasan dari {{.Friend.Name}}</h2>
+      <h2 class="section-header">Replies from {{.Friend.Name}}</h2>
       {{if .Replies}}
       <ul class="list">
         {{range .Replies}}<li class="cell"><p class="cell-meta">{{date .CreatedAt}}</p>{{range paras .Body}}<p>{{.}}</p>{{end}}</li>{{end}}
       </ul>
-      {{else}}<p class="empty">Belum ada balasan.</p>{{end}}
+      {{else}}<p class="empty">No replies yet.</p>{{end}}
 
-      <form method="post" action="/admin/friends/{{.Friend.ID}}/delete" data-confirm="Hapus surat untuk {{.Friend.Name}} beserta semua balasannya? Ini nggak bisa dibatalkan.">
-        <button class="btn btn-destructive" type="submit">Hapus Surat</button>
+      <form method="post" action="/admin/friends/{{.Friend.ID}}/delete" data-confirm="Delete the letter for {{.Friend.Name}} and all its replies? This can’t be undone.">
+        <button class="btn btn-destructive" type="submit">Delete Letter</button>
       </form>
     </div>
   </div>

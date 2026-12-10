@@ -54,18 +54,18 @@ func main() {
 	if len(secret) == 0 {
 		secret = make([]byte, 32)
 		rand.Read(secret)
-		log.Println("⚠️  SESSION_SECRET belum di-set: sesi akan reset tiap restart")
+		log.Println("⚠️  SESSION_SECRET not set: sessions reset on every restart")
 	}
 	adminPass := os.Getenv("ADMIN_PASSWORD")
 	if adminPass == "" {
-		log.Println("⚠️  ADMIN_PASSWORD belum di-set: halaman /admin dikunci")
+		log.Println("⚠️  ADMIN_PASSWORD not set: /admin is locked")
 	}
 
 	app := &App{
 		store:      store,
 		secret:     secret,
 		adminPass:  adminPass,
-		senderName: env("SENDER_NAME", "aku"),
+		senderName: env("SENDER_NAME", "me"),
 		secure:     os.Getenv("COOKIE_SECURE") == "true",
 	}
 	app.loadTemplates()
@@ -88,7 +88,7 @@ func main() {
 
 	slow := limiter.New(limiter.Config{Max: 8, Expiration: time.Minute,
 		LimitReached: func(c *fiber.Ctx) error {
-			return fiber.NewError(fiber.StatusTooManyRequests, "Pelan-pelan dulu ya. Coba lagi semenit lagi.")
+			return fiber.NewError(fiber.StatusTooManyRequests, "Slow down a little. Try again in a minute.")
 		}})
 
 	f.Get("/", app.home)
@@ -106,7 +106,7 @@ func main() {
 	f.Post("/admin/friends/:id/delete", app.requireAdmin, app.adminDelete)
 
 	addr := ":" + env("PORT", "3000")
-	log.Println("sugarcubes jalan di", addr)
+	log.Println("sugarcubes listening on", addr)
 	log.Fatal(f.Listen(addr))
 }
 
@@ -139,8 +139,8 @@ func (a *App) loadTemplates() {
 			return h
 		},
 		"date": func(t time.Time) string {
-			months := []string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"}
-			return strconv.Itoa(t.Day()) + " " + months[t.Month()-1] + " " + strconv.Itoa(t.Year())
+			months := []string{"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"}
+			return months[t.Month()-1] + " " + strconv.Itoa(t.Day()) + ", " + strconv.Itoa(t.Year())
 		},
 		"sender": func() string { return a.senderName },
 	}
@@ -157,12 +157,12 @@ func (a *App) render(c *fiber.Ctx, name string, data fiber.Map) error {
 
 func (a *App) errorHandler(c *fiber.Ctx, err error) error {
 	code := fiber.StatusInternalServerError
-	msg := "Ada yang salah di server. Coba lagi sebentar ya."
+	msg := "Something went wrong. Please try again in a moment."
 	if e, ok := err.(*fiber.Error); ok {
 		code = e.Code
 		msg = e.Message
 		if code == fiber.StatusNotFound {
-			msg = "Halaman ini nggak ada."
+			msg = "This page doesn’t exist."
 		}
 	} else {
 		log.Println("error:", err)
@@ -250,10 +250,10 @@ func (a *App) letter(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	data := fiber.Map{"Title": "Untuk " + f.Name, "Friend": f, "Sent": c.Query("terkirim") == "1"}
+	data := fiber.Map{"Title": "For " + f.Name, "Friend": f, "Sent": c.Query("sent") == "1"}
 	if !a.unlocked(c, f) {
 		data["Locked"] = true
-		data["Error"] = c.Query("salah") == "1"
+		data["Error"] = c.Query("wrong") == "1"
 		return a.render(c, "letter", data)
 	}
 	replies, err := a.store.Replies(f.ID)
@@ -270,7 +270,7 @@ func (a *App) unlock(c *fiber.Ctx) error {
 		return err
 	}
 	if !f.CheckPassword(c.FormValue("password")) {
-		return c.Redirect("/f/"+f.Slug+"?salah=1", fiber.StatusSeeOther)
+		return c.Redirect("/f/"+f.Slug+"?wrong=1", fiber.StatusSeeOther)
 	}
 	a.store.MarkOpened(f.ID)
 	a.setSession(c, friendCookie(f.ID), strconv.FormatInt(f.ID, 10), 30*24*time.Hour)
@@ -297,15 +297,15 @@ func (a *App) reply(c *fiber.Ctx) error {
 	if err := a.store.AddReply(f.ID, c.FormValue("body")); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
-	return c.Redirect("/f/"+f.Slug+"?terkirim=1#balasan", fiber.StatusSeeOther)
+	return c.Redirect("/f/"+f.Slug+"?sent=1#balasan", fiber.StatusSeeOther)
 }
 
 // ---------- admin ----------
 
 func (a *App) admin(c *fiber.Ctx) error {
 	if !a.isAdmin(c) {
-		return a.render(c, "admin", fiber.Map{"Title": "Admin", "Login": true,
-			"Error": c.Query("salah") == "1", "Disabled": a.adminPass == ""})
+		return a.render(c, "admin", fiber.Map{"Title": "Writing Desk", "Login": true,
+			"Error": c.Query("wrong") == "1", "Disabled": a.adminPass == ""})
 	}
 	friends, err := a.store.Friends()
 	if err != nil {
@@ -315,13 +315,13 @@ func (a *App) admin(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return a.render(c, "admin", fiber.Map{"Title": "Admin", "Friends": friends, "Replies": replies, "Notice": c.Query("ok")})
+	return a.render(c, "admin", fiber.Map{"Title": "Writing Desk", "Friends": friends, "Replies": replies, "Notice": c.Query("ok")})
 }
 
 func (a *App) adminLogin(c *fiber.Ctx) error {
 	pw := c.FormValue("password")
 	if a.adminPass == "" || subtle.ConstantTimeCompare([]byte(pw), []byte(a.adminPass)) != 1 {
-		return c.Redirect("/admin?salah=1", fiber.StatusSeeOther)
+		return c.Redirect("/admin?wrong=1", fiber.StatusSeeOther)
 	}
 	a.setSession(c, "sc_admin", "admin", 7*24*time.Hour)
 	return c.Redirect("/admin", fiber.StatusSeeOther)
@@ -337,7 +337,7 @@ func (a *App) adminCreate(c *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
-	return c.Redirect("/admin?ok=dibuat", fiber.StatusSeeOther)
+	return c.Redirect("/admin?ok=created", fiber.StatusSeeOther)
 }
 
 func (a *App) adminFriend(c *fiber.Ctx) (*Friend, error) {
@@ -369,7 +369,7 @@ func (a *App) adminUpdate(c *fiber.Ctx) error {
 	if err := a.store.UpdateFriend(f.ID, c.FormValue("name"), c.FormValue("hint"), c.FormValue("password"), c.FormValue("letter")); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
-	return c.Redirect("/admin?ok=disimpan", fiber.StatusSeeOther)
+	return c.Redirect("/admin?ok=saved", fiber.StatusSeeOther)
 }
 
 func (a *App) adminDelete(c *fiber.Ctx) error {
@@ -380,5 +380,5 @@ func (a *App) adminDelete(c *fiber.Ctx) error {
 	if err := a.store.DeleteFriend(f.ID); err != nil {
 		return err
 	}
-	return c.Redirect("/admin?ok=dihapus", fiber.StatusSeeOther)
+	return c.Redirect("/admin?ok=deleted", fiber.StatusSeeOther)
 }
