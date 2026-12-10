@@ -7,55 +7,72 @@ import (
 	"strings"
 	"time"
 
+	_ "github.com/jackc/pgx/v5/stdlib"
 	"golang.org/x/crypto/bcrypt"
-	_ "modernc.org/sqlite"
 )
 
 type Friend struct {
-	ID         int64
-	Slug       string
-	Name       string
-	Hint       string
-	Letter     string
-	CreatedAt  time.Time
-	OpenedAt   sql.NullTime
-	ReplyCount int
+	ID         int64      `json:"id"`
+	Slug       string     `json:"slug"`
+	Name       string     `json:"name"`
+	Hint       string     `json:"hint"`
+	Letter     string     `json:"letter"`
+	CreatedAt  time.Time  `json:"created_at"`
+	OpenedAt   *time.Time `json:"opened_at"`
+	ReplyCount int        `json:"reply_count"`
+	SongPath   string     `json:"song_path"`
+	SongTitle  string     `json:"song_title"`
+	SongArtist string     `json:"song_artist"`
+	SongNote   string     `json:"song_note"`
+	PhotoPath  string     `json:"photo_path"`
+	PhotoNote  string     `json:"photo_note"`
 	hash       string
 }
 
 type Reply struct {
-	ID        int64
-	FriendID  int64
-	Friend    string
-	Body      string
-	CreatedAt time.Time
+	ID        int64     `json:"id"`
+	FriendID  int64     `json:"friend_id"`
+	Friend    string    `json:"friend"`
+	Body      string    `json:"body"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 type Store struct{ db *sql.DB }
 
-func OpenStore(path string) (*Store, error) {
-	db, err := sql.Open("sqlite", path+"?_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)")
+func OpenStore(dsn string) (*Store, error) {
+	db, err := sql.Open("pgx", dsn)
 	if err != nil {
 		return nil, err
 	}
-	db.SetMaxOpenConns(1)
+	db.SetMaxOpenConns(10)
+	db.SetConnMaxIdleTime(5 * time.Minute)
+	if err := db.Ping(); err != nil {
+		return nil, err
+	}
 	_, err = db.Exec(`
 CREATE TABLE IF NOT EXISTS friends (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id BIGSERIAL PRIMARY KEY,
   slug TEXT NOT NULL UNIQUE,
   name TEXT NOT NULL,
   hint TEXT NOT NULL DEFAULT '',
   password_hash TEXT NOT NULL,
   letter TEXT NOT NULL DEFAULT '',
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  opened_at DATETIME
+  song_path TEXT NOT NULL DEFAULT '',
+  song_title TEXT NOT NULL DEFAULT '',
+  song_artist TEXT NOT NULL DEFAULT '',
+  song_note TEXT NOT NULL DEFAULT '',
+  photo_path TEXT NOT NULL DEFAULT '',
+  photo_note TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  opened_at TIMESTAMPTZ
 );
 CREATE TABLE IF NOT EXISTS replies (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  friend_id INTEGER NOT NULL REFERENCES friends(id) ON DELETE CASCADE,
+  id BIGSERIAL PRIMARY KEY,
+  friend_id BIGINT NOT NULL REFERENCES friends(id) ON DELETE CASCADE,
   body TEXT NOT NULL,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-);`)
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS replies_friend_idx ON replies(friend_id);`)
 	return &Store{db}, err
 }
 
@@ -70,21 +87,27 @@ func slugify(s string) string {
 }
 
 const friendCols = `f.id, f.slug, f.name, f.hint, f.letter, f.created_at, f.opened_at, f.password_hash,
-  (SELECT COUNT(*) FROM replies r WHERE r.friend_id = f.id)`
+  (SELECT COUNT(*) FROM replies r WHERE r.friend_id = f.id),
+  f.song_path, f.song_title, f.song_artist, f.song_note, f.photo_path, f.photo_note`
 
 func scanFriend(row interface{ Scan(...any) error }) (*Friend, error) {
 	f := &Friend{}
-	err := row.Scan(&f.ID, &f.Slug, &f.Name, &f.Hint, &f.Letter, &f.CreatedAt, &f.OpenedAt, &f.hash, &f.ReplyCount)
+	var opened sql.NullTime
+	err := row.Scan(&f.ID, &f.Slug, &f.Name, &f.Hint, &f.Letter, &f.CreatedAt, &opened, &f.hash, &f.ReplyCount,
+		&f.SongPath, &f.SongTitle, &f.SongArtist, &f.SongNote, &f.PhotoPath, &f.PhotoNote)
+	if opened.Valid {
+		f.OpenedAt = &opened.Time
+	}
 	return f, err
 }
 
 func (s *Store) Friends() ([]*Friend, error) {
-	rows, err := s.db.Query(`SELECT ` + friendCols + ` FROM friends f ORDER BY f.name COLLATE NOCASE`)
+	rows, err := s.db.Query(`SELECT ` + friendCols + ` FROM friends f ORDER BY lower(f.name)`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []*Friend
+	out := []*Friend{}
 	for rows.Next() {
 		f, err := scanFriend(rows)
 		if err != nil {
@@ -96,70 +119,126 @@ func (s *Store) Friends() ([]*Friend, error) {
 }
 
 func (s *Store) FriendBySlug(slug string) (*Friend, error) {
-	return scanFriend(s.db.QueryRow(`SELECT `+friendCols+` FROM friends f WHERE f.slug = ?`, slug))
+	return scanFriend(s.db.QueryRow(`SELECT `+friendCols+` FROM friends f WHERE f.slug = $1`, slug))
 }
 
 func (s *Store) FriendByID(id int64) (*Friend, error) {
-	return scanFriend(s.db.QueryRow(`SELECT `+friendCols+` FROM friends f WHERE f.id = ?`, id))
+	return scanFriend(s.db.QueryRow(`SELECT `+friendCols+` FROM friends f WHERE f.id = $1`, id))
 }
 
 func (f *Friend) CheckPassword(pw string) bool {
 	return bcrypt.CompareHashAndPassword([]byte(f.hash), []byte(pw)) == nil
 }
 
-func (s *Store) CreateFriend(name, hint, password, letter string) (*Friend, error) {
-	if strings.TrimSpace(name) == "" || password == "" {
+// FriendInput is what the admin can set on a letter. Nil fields are left unchanged on update.
+type FriendInput struct {
+	Name       *string `json:"name"`
+	Hint       *string `json:"hint"`
+	Password   *string `json:"password"`
+	Letter     *string `json:"letter"`
+	SongTitle  *string `json:"song_title"`
+	SongArtist *string `json:"song_artist"`
+	SongNote   *string `json:"song_note"`
+	PhotoNote  *string `json:"photo_note"`
+}
+
+func (s *Store) CreateFriend(in FriendInput) (*Friend, error) {
+	if in.Name == nil || strings.TrimSpace(*in.Name) == "" || in.Password == nil || *in.Password == "" {
 		return nil, errors.New("name and password are required")
 	}
-	h, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	h, err := bcrypt.GenerateFromPassword([]byte(*in.Password), bcrypt.DefaultCost)
 	if err != nil {
 		return nil, err
 	}
-	base := slugify(name)
+	base := slugify(*in.Name)
 	slug := base
 	for i := 2; ; i++ {
 		var n int
-		s.db.QueryRow(`SELECT COUNT(*) FROM friends WHERE slug = ?`, slug).Scan(&n)
+		if err := s.db.QueryRow(`SELECT COUNT(*) FROM friends WHERE slug = $1`, slug).Scan(&n); err != nil {
+			return nil, err
+		}
 		if n == 0 {
 			break
 		}
 		slug = base + "-" + itoa(i)
 	}
-	res, err := s.db.Exec(`INSERT INTO friends (slug, name, hint, password_hash, letter) VALUES (?, ?, ?, ?, ?)`,
-		slug, strings.TrimSpace(name), strings.TrimSpace(hint), string(h), letter)
+	var id int64
+	err = s.db.QueryRow(`INSERT INTO friends (slug, name, password_hash) VALUES ($1, $2, $3) RETURNING id`,
+		slug, strings.TrimSpace(*in.Name), string(h)).Scan(&id)
 	if err != nil {
 		return nil, err
 	}
-	id, _ := res.LastInsertId()
+	in.Name, in.Password = nil, nil
+	if err := s.UpdateFriend(id, in); err != nil {
+		return nil, err
+	}
 	return s.FriendByID(id)
 }
 
-func (s *Store) UpdateFriend(id int64, name, hint, password, letter string) error {
-	if strings.TrimSpace(name) == "" {
-		return errors.New("name is required")
+func (s *Store) UpdateFriend(id int64, in FriendInput) error {
+	sets := []string{}
+	args := []any{}
+	add := func(col string, v any) {
+		args = append(args, v)
+		sets = append(sets, col+" = $"+itoa(len(args)))
 	}
-	if _, err := s.db.Exec(`UPDATE friends SET name = ?, hint = ?, letter = ? WHERE id = ?`,
-		strings.TrimSpace(name), strings.TrimSpace(hint), letter, id); err != nil {
-		return err
+	trim := func(p *string) string { return strings.TrimSpace(*p) }
+	if in.Name != nil {
+		if trim(in.Name) == "" {
+			return errors.New("name can't be empty")
+		}
+		add("name", trim(in.Name))
 	}
-	if password != "" {
-		h, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if in.Password != nil && *in.Password != "" {
+		h, err := bcrypt.GenerateFromPassword([]byte(*in.Password), bcrypt.DefaultCost)
 		if err != nil {
 			return err
 		}
-		_, err = s.db.Exec(`UPDATE friends SET password_hash = ? WHERE id = ?`, string(h), id)
-		return err
+		add("password_hash", string(h))
 	}
-	return nil
+	if in.Hint != nil {
+		add("hint", trim(in.Hint))
+	}
+	if in.Letter != nil {
+		add("letter", *in.Letter)
+	}
+	if in.SongTitle != nil {
+		add("song_title", trim(in.SongTitle))
+	}
+	if in.SongArtist != nil {
+		add("song_artist", trim(in.SongArtist))
+	}
+	if in.SongNote != nil {
+		add("song_note", trim(in.SongNote))
+	}
+	if in.PhotoNote != nil {
+		add("photo_note", trim(in.PhotoNote))
+	}
+	if len(sets) == 0 {
+		return nil
+	}
+	args = append(args, id)
+	_, err := s.db.Exec(`UPDATE friends SET `+strings.Join(sets, ", ")+` WHERE id = $`+itoa(len(args)), args...)
+	return err
+}
+
+// SetMedia stores the object-storage path of a letter's song or photo ("" clears it).
+func (s *Store) SetMedia(id int64, kind, path string) error {
+	col := map[string]string{"song": "song_path", "photo": "photo_path"}[kind]
+	if col == "" {
+		return errors.New("unknown media kind")
+	}
+	_, err := s.db.Exec(`UPDATE friends SET `+col+` = $1 WHERE id = $2`, path, id)
+	return err
 }
 
 func (s *Store) DeleteFriend(id int64) error {
-	_, err := s.db.Exec(`DELETE FROM friends WHERE id = ?`, id)
+	_, err := s.db.Exec(`DELETE FROM friends WHERE id = $1`, id)
 	return err
 }
 
 func (s *Store) MarkOpened(id int64) {
-	s.db.Exec(`UPDATE friends SET opened_at = CURRENT_TIMESTAMP WHERE id = ? AND opened_at IS NULL`, id)
+	s.db.Exec(`UPDATE friends SET opened_at = now() WHERE id = $1 AND opened_at IS NULL`, id)
 }
 
 func (s *Store) AddReply(friendID int64, body string) error {
@@ -170,7 +249,7 @@ func (s *Store) AddReply(friendID int64, body string) error {
 	if len(body) > 10000 {
 		return errors.New("your reply is too long (max 10,000 characters)")
 	}
-	_, err := s.db.Exec(`INSERT INTO replies (friend_id, body) VALUES (?, ?)`, friendID, body)
+	_, err := s.db.Exec(`INSERT INTO replies (friend_id, body) VALUES ($1, $2)`, friendID, body)
 	return err
 }
 
@@ -179,7 +258,7 @@ func (s *Store) Replies(friendID int64) ([]Reply, error) {
 	var rows *sql.Rows
 	var err error
 	if friendID > 0 {
-		rows, err = s.db.Query(q+` WHERE r.friend_id = ? ORDER BY r.created_at DESC, r.id DESC`, friendID)
+		rows, err = s.db.Query(q+` WHERE r.friend_id = $1 ORDER BY r.created_at DESC, r.id DESC`, friendID)
 	} else {
 		rows, err = s.db.Query(q + ` ORDER BY r.created_at DESC, r.id DESC`)
 	}
@@ -187,7 +266,7 @@ func (s *Store) Replies(friendID int64) ([]Reply, error) {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []Reply
+	out := []Reply{}
 	for rows.Next() {
 		var r Reply
 		if err := rows.Scan(&r.ID, &r.FriendID, &r.Friend, &r.Body, &r.CreatedAt); err != nil {

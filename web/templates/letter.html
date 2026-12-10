@@ -1,37 +1,134 @@
 {{define "content"}}
+{{$f := .Friend}}{{$m := .Media}}
+{{if not .Locked}}{{if not .Sent}}
+<div class="wrapped" data-wrapped role="dialog" aria-modal="true" aria-label="A little intro">
+  <div class="w-bars" aria-hidden="true"></div>
+  <button class="w-skip" type="button" data-skip>Skip</button>
+
+  <section class="w-slide w-a">
+    <div class="w-glow" aria-hidden="true"></div>
+    <p class="w-kicker">a letter for</p>
+    <h2 class="w-huge"><span class="w-word">{{$f.Name}}</span></h2>
+  </section>
+
+  <section class="w-slide w-b" data-light>
+    <div class="w-glow" aria-hidden="true"></div>
+    <h2 class="w-big"><span class="w-word">I</span> <span class="w-word">wrote</span> <span class="w-word">you</span> <span class="w-word">something.</span></h2>
+    <p class="w-small w-late">It’s been a while coming.</p>
+  </section>
+
+  {{if $f.PhotoPath}}
+  <section class="w-slide w-c" data-len="5500">
+    <div class="w-glow" aria-hidden="true"></div>
+    <p class="w-kicker">remember this?</p>
+    <figure class="w-photo"><img src="{{$m}}/photo" alt="">{{if $f.PhotoNote}}<figcaption>{{$f.PhotoNote}}</figcaption>{{end}}</figure>
+  </section>
+  {{end}}
+
+  {{if $f.SongPath}}
+  <section class="w-slide w-d" data-song-slide data-len="7500">
+    <div class="w-glow" aria-hidden="true"></div>
+    <p class="w-kicker">your song is</p>
+    <div class="w-disc"><div class="w-disc-art">{{if $f.PhotoPath}}<img src="{{$m}}/photo" alt="">{{end}}</div></div>
+    <h2 class="w-big w-title">{{if $f.SongTitle}}{{$f.SongTitle}}{{else}}our song{{end}}</h2>
+    {{if $f.SongArtist}}<p class="w-small">{{$f.SongArtist}}</p>{{end}}
+    <div class="w-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  </section>
+  {{end}}
+
+  <section class="w-slide w-e" data-light>
+    <div class="w-glow" aria-hidden="true"></div>
+    <h2 class="w-big"><span class="w-word">Ready</span> <span class="w-word">when</span> <span class="w-word">you</span> <span class="w-word">are.</span></h2>
+    <button class="w-open" type="button" data-skip>Read the Letter</button>
+  </section>
+
+  <p class="w-hint" aria-hidden="true">tap to continue</p>
+</div>
+{{end}}{{end}}
+
 <main class="page">
   <nav class="navbar">
     <a class="back" href="/"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2L2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>All</a>
     {{if not .Locked}}
-    <form method="post" action="/f/{{.Friend.Slug}}/lock"><button class="link-btn" type="submit">Lock</button></form>
+    <span class="nav-actions">
+      <button class="link-btn" type="button" data-replay>Replay Intro</button>
+      <form method="post" action="/f/{{$f.Slug}}/lock"><button class="link-btn" type="submit">Lock</button></form>
+    </span>
     {{end}}
   </nav>
 
   {{if .Locked}}
   <section class="lock">
-    <span class="avatar avatar-lg" style="--h: {{hue .Friend.Name}}">{{initial .Friend.Name}}</span>
-    <h1 class="title-1">For {{.Friend.Name}}</h1>
+    <span class="avatar avatar-lg" style="--h: {{hue $f.Name}}">{{initial $f.Name}}</span>
+    <h1 class="title-1">For {{$f.Name}}</h1>
     <p class="lede">There’s a letter waiting for you. Enter your password to open it.</p>
-    <form class="lock-form" method="post" action="/f/{{.Friend.Slug}}/unlock">
+    <form class="lock-form" method="post" action="/f/{{$f.Slug}}/unlock">
       <label class="sr-only" for="pw">Password</label>
       <input class="field{{if .Error}} field-error{{end}}" id="pw" name="password" type="password" placeholder="Password" autocomplete="current-password" required autofocus {{if .Error}}aria-describedby="pw-err" aria-invalid="true"{{end}}>
       {{if .Error}}<p id="pw-err" class="error-text">That’s not quite it. Try again.</p>{{end}}
-      {{if .Friend.Hint}}<p class="hint">Hint: {{.Friend.Hint}}</p>{{end}}
+      {{if $f.Hint}}<p class="hint">Hint: {{$f.Hint}}</p>{{end}}
       <button class="btn btn-primary" type="submit">Open Letter</button>
     </form>
   </section>
   {{else}}
   <article class="letter reveal">
-    <p class="letter-date">{{date .Friend.CreatedAt}}</p>
-    <p class="letter-greet">Dear {{.Friend.Name}},</p>
-    {{range paras .Friend.Letter}}<p>{{.}}</p>{{end}}
+    <p class="letter-date">{{date $f.CreatedAt}}</p>
+    <p class="letter-greet">Dear {{$f.Name}},</p>
+    {{range paras $f.Letter}}<p>{{.}}</p>{{end}}
+    {{if $f.PhotoPath}}
+    <figure class="polaroid">
+      <img src="{{$m}}/photo" alt="{{if $f.PhotoNote}}{{$f.PhotoNote}}{{else}}Us{{end}}" loading="lazy">
+      {{if $f.PhotoNote}}<figcaption>{{$f.PhotoNote}}</figcaption>{{end}}
+    </figure>
+    {{end}}
     <p class="letter-sign">— {{sender}}</p>
   </article>
+
+  {{if $f.SongPath}}
+  <section class="song reveal" aria-labelledby="song-h">
+    <h2 id="song-h" class="section-header">A song that reminds me of you</h2>
+    <div class="card song-card">
+      <div class="player" data-player>
+        <div class="cover" aria-hidden="true">
+          {{if $f.PhotoPath}}<img src="{{$m}}/photo" alt="">{{else}}<div class="cover-blank"><div class="cube"></div></div>{{end}}
+        </div>
+        <div class="track">
+          <div class="track-text">
+            <p class="player-title">{{if $f.SongTitle}}{{$f.SongTitle}}{{else}}Our song{{end}}</p>
+            <p class="player-artist">{{if $f.SongArtist}}{{$f.SongArtist}}{{else}}for {{$f.Name}}{{end}}</p>
+          </div>
+        </div>
+        <input class="scrub" type="range" min="0" max="1000" value="0" aria-label="Song position">
+        <div class="times"><span data-cur>0:00</span><span data-dur>–:––</span></div>
+        <div class="controls">
+          <button class="ctl" type="button" data-act="restart" aria-label="Restart">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM19 5.5v13L9.5 12z" fill="currentColor"/></svg>
+          </button>
+          <button class="ctl" type="button" data-act="back" aria-label="Back 10 seconds">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z" fill="currentColor"/><text x="12" y="16.2" font-size="6.5" text-anchor="middle" fill="currentColor" font-family="system-ui" font-weight="700">10</text></svg>
+          </button>
+          <button class="play" type="button" data-act="toggle" aria-label="Play">
+            <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>
+            <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg>
+          </button>
+          <button class="ctl" type="button" data-act="fwd" aria-label="Forward 10 seconds">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V2l5 4-5 4V7a6 6 0 1 0 6 6h2a8 8 0 1 1-8-8z" fill="currentColor"/><text x="12" y="16.2" font-size="6.5" text-anchor="middle" fill="currentColor" font-family="system-ui" font-weight="700">10</text></svg>
+          </button>
+          <button class="ctl" type="button" data-act="loop" aria-label="Repeat" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z" fill="currentColor"/></svg>
+          </button>
+        </div>
+        <audio preload="metadata" src="{{$m}}/song"></audio>
+      </div>
+      {{if $f.SongNote}}<p class="song-note">{{$f.SongNote}}</p>{{end}}
+    </div>
+  </section>
+  {{end}}
 
   <section id="balasan" class="reply" aria-labelledby="reply-h">
     <h2 id="reply-h" class="title-2">Write back</h2>
     {{if .Sent}}<p class="banner" role="status">Sent. Thank you for writing back 🤍</p>{{end}}
-    <form method="post" action="/f/{{.Friend.Slug}}/reply" class="reply-form">
+    <form method="post" action="/f/{{$f.Slug}}/reply" class="reply-form">
       <label class="sr-only" for="body">Your reply</label>
       <textarea class="field textarea" id="body" name="body" rows="6" maxlength="10000" placeholder="Write anything…" required></textarea>
       <button class="btn btn-primary" type="submit">Send Reply</button>

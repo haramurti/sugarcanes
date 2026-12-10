@@ -4,7 +4,6 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
 	"embed"
 	"encoding/hex"
 	"html/template"
@@ -28,12 +27,17 @@ var webFS embed.FS
 
 type App struct {
 	store      *Store
+	media      *Storage
+	apiToken   string
 	tpl        map[string]*template.Template
 	secret     []byte
 	adminPass  string
 	senderName string
 	secure     bool
 }
+
+// bootVersion changes on every start so browsers refetch CSS/JS after a deploy.
+var bootVersion = strconv.FormatInt(time.Now().Unix(), 36)
 
 func itoa(i int) string { return strconv.Itoa(i) }
 
@@ -45,9 +49,23 @@ func env(k, def string) string {
 }
 
 func main() {
-	store, err := OpenStore(env("DB_PATH", "sugarcubes.db"))
-	if err != nil {
-		log.Fatal(err)
+	preview := os.Getenv("DEV_PREVIEW") != ""
+	dsn := os.Getenv("DATABASE_URL")
+	var store *Store
+	var err error
+	switch {
+	case dsn != "":
+		if store, err = OpenStore(dsn); err != nil {
+			log.Fatal("database: ", err)
+		}
+	case preview:
+		log.Println("⚠️  no DATABASE_URL: only /dev/preview works")
+	default:
+		log.Fatal("DATABASE_URL is required (Postgres / Supabase connection string)")
+	}
+	media := NewStorage(os.Getenv("SUPABASE_URL"), os.Getenv("SUPABASE_SERVICE_KEY"), env("SUPABASE_BUCKET", "sugarcubes"))
+	if media == nil {
+		log.Println("⚠️  SUPABASE_URL / SUPABASE_SERVICE_KEY not set: song and photo uploads are off")
 	}
 
 	secret := []byte(os.Getenv("SESSION_SECRET"))
@@ -63,6 +81,8 @@ func main() {
 
 	app := &App{
 		store:      store,
+		media:      media,
+		apiToken:   os.Getenv("ADMIN_API_TOKEN"),
 		secret:     secret,
 		adminPass:  adminPass,
 		senderName: env("SENDER_NAME", "me"),
@@ -72,7 +92,7 @@ func main() {
 
 	f := fiber.New(fiber.Config{
 		ErrorHandler: app.errorHandler,
-		BodyLimit:    256 * 1024,
+		BodyLimit:    30 * 1024 * 1024,          // room for a song or photo upload
 		ProxyHeader:  os.Getenv("PROXY_HEADER"), // e.g. "Fly-Client-IP" or "X-Forwarded-For"
 	})
 	f.Use(recover.New(), logger.New())
@@ -96,6 +116,8 @@ func main() {
 	f.Post("/f/:slug/unlock", slow, app.unlock)
 	f.Post("/f/:slug/reply", slow, app.reply)
 	f.Post("/f/:slug/lock", app.lock)
+	f.Get("/f/:slug/photo", app.mediaFile("photo"))
+	f.Get("/f/:slug/song", app.mediaFile("song"))
 
 	f.Get("/admin", app.admin)
 	f.Post("/admin/login", slow, app.adminLogin)
@@ -104,6 +126,11 @@ func main() {
 	f.Get("/admin/friends/:id", app.requireAdmin, app.adminEdit)
 	f.Post("/admin/friends/:id", app.requireAdmin, app.adminUpdate)
 	f.Post("/admin/friends/:id/delete", app.requireAdmin, app.adminDelete)
+
+	app.mountAPI(f.Group("/api/admin", app.requireAPI))
+	if preview {
+		app.mountPreview(f, os.Getenv("DEV_PREVIEW"))
+	}
 
 	addr := ":" + env("PORT", "3000")
 	log.Println("sugarcubes listening on", addr)
@@ -142,7 +169,9 @@ func (a *App) loadTemplates() {
 			months := []string{"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"}
 			return months[t.Month()-1] + " " + strconv.Itoa(t.Day()) + ", " + strconv.Itoa(t.Year())
 		},
-		"sender": func() string { return a.senderName },
+		"sender":   func() string { return a.senderName },
+		"seq":      func(n int) []struct{} { return make([]struct{}, n) },
+		"version":  func() string { return bootVersion },
 	}
 	a.tpl = map[string]*template.Template{}
 	for _, name := range []string{"home", "letter", "admin", "edit", "error"} {
@@ -250,7 +279,7 @@ func (a *App) letter(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	data := fiber.Map{"Title": "For " + f.Name, "Friend": f, "Sent": c.Query("sent") == "1"}
+	data := fiber.Map{"Title": "For " + f.Name, "Friend": f, "Media": "/f/" + f.Slug, "Sent": c.Query("sent") == "1"}
 	if !a.unlocked(c, f) {
 		data["Locked"] = true
 		data["Error"] = c.Query("wrong") == "1"
@@ -300,85 +329,3 @@ func (a *App) reply(c *fiber.Ctx) error {
 	return c.Redirect("/f/"+f.Slug+"?sent=1#balasan", fiber.StatusSeeOther)
 }
 
-// ---------- admin ----------
-
-func (a *App) admin(c *fiber.Ctx) error {
-	if !a.isAdmin(c) {
-		return a.render(c, "admin", fiber.Map{"Title": "Writing Desk", "Login": true,
-			"Error": c.Query("wrong") == "1", "Disabled": a.adminPass == ""})
-	}
-	friends, err := a.store.Friends()
-	if err != nil {
-		return err
-	}
-	replies, err := a.store.Replies(0)
-	if err != nil {
-		return err
-	}
-	return a.render(c, "admin", fiber.Map{"Title": "Writing Desk", "Friends": friends, "Replies": replies, "Notice": c.Query("ok")})
-}
-
-func (a *App) adminLogin(c *fiber.Ctx) error {
-	pw := c.FormValue("password")
-	if a.adminPass == "" || subtle.ConstantTimeCompare([]byte(pw), []byte(a.adminPass)) != 1 {
-		return c.Redirect("/admin?wrong=1", fiber.StatusSeeOther)
-	}
-	a.setSession(c, "sc_admin", "admin", 7*24*time.Hour)
-	return c.Redirect("/admin", fiber.StatusSeeOther)
-}
-
-func (a *App) adminLogout(c *fiber.Ctx) error {
-	a.clearSession(c, "sc_admin")
-	return c.Redirect("/admin", fiber.StatusSeeOther)
-}
-
-func (a *App) adminCreate(c *fiber.Ctx) error {
-	_, err := a.store.CreateFriend(c.FormValue("name"), c.FormValue("hint"), c.FormValue("password"), c.FormValue("letter"))
-	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
-	}
-	return c.Redirect("/admin?ok=created", fiber.StatusSeeOther)
-}
-
-func (a *App) adminFriend(c *fiber.Ctx) (*Friend, error) {
-	id, _ := strconv.ParseInt(c.Params("id"), 10, 64)
-	f, err := a.store.FriendByID(id)
-	if err != nil {
-		return nil, fiber.ErrNotFound
-	}
-	return f, nil
-}
-
-func (a *App) adminEdit(c *fiber.Ctx) error {
-	f, err := a.adminFriend(c)
-	if err != nil {
-		return err
-	}
-	replies, err := a.store.Replies(f.ID)
-	if err != nil {
-		return err
-	}
-	return a.render(c, "edit", fiber.Map{"Title": "Edit " + f.Name, "Friend": f, "Replies": replies})
-}
-
-func (a *App) adminUpdate(c *fiber.Ctx) error {
-	f, err := a.adminFriend(c)
-	if err != nil {
-		return err
-	}
-	if err := a.store.UpdateFriend(f.ID, c.FormValue("name"), c.FormValue("hint"), c.FormValue("password"), c.FormValue("letter")); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
-	}
-	return c.Redirect("/admin?ok=saved", fiber.StatusSeeOther)
-}
-
-func (a *App) adminDelete(c *fiber.Ctx) error {
-	f, err := a.adminFriend(c)
-	if err != nil {
-		return err
-	}
-	if err := a.store.DeleteFriend(f.ID); err != nil {
-		return err
-	}
-	return c.Redirect("/admin?ok=deleted", fiber.StatusSeeOther)
-}

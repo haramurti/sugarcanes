@@ -1,41 +1,78 @@
 # Sugar Cubes 🧊
 
-Surat kecil buat teman-teman. Tiap teman punya halaman sendiri yang dikunci password; setelah baca, mereka bisa kirim balasan.
+Little letters for friends. Each friend has their own page locked with a password. Inside: a letter, our best photo, and a song that reminds me of them, plus a form to write back.
 
-Go + Fiber, SQLite (pure Go, tanpa CGO), template di-embed ke satu binary.
+Go + Fiber. Database and file storage both live in **one Supabase project** (Postgres + Storage).
 
-## Jalanin lokal
+## 1. Set up Supabase
+
+1. Create a project at supabase.com.
+2. **Storage → New bucket** → name it `sugarcubes`, keep it **private** (don't tick "Public bucket").
+3. Copy into `.env` (see `.env.example`):
+   - `DATABASE_URL` — Project Settings → Database → Connection string (URI)
+   - `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` (the `service_role` key) — Project Settings → API
+
+Tables are created automatically the first time the app starts.
+
+## 2. Run locally
 
 ```bash
-ADMIN_PASSWORD=rahasia SENDER_NAME=Neval go run .
+set -a; source .env; set +a
+go run .
 ```
 
-- `http://localhost:3000` — daftar teman
-- `http://localhost:3000/admin` — Meja Tulis: tambah teman + surat, set password, baca balasan
+- `http://localhost:3000` — list of friends
+- `http://localhost:3000/admin` — Writing Desk: write letters, upload song + photo, read replies
 
-Paragraf surat dipisah satu baris kosong.
+Photos and songs are never public. The app checks the friend unlocked the letter, then hands out a link to the file that expires after 2 hours.
 
-## Environment
+## 3. Admin API
 
-| Var | Fungsi |
-| --- | --- |
-| `ADMIN_PASSWORD` | password halaman `/admin` (wajib) |
-| `SESSION_SECRET` | kunci tanda tangan cookie (wajib di production, `openssl rand -hex 32`) |
-| `SENDER_NAME` | nama penanda tangan surat |
-| `DB_PATH` | lokasi file SQLite |
-| `COOKIE_SECURE` | `true` di HTTPS |
-| `PROXY_HEADER` | header IP asli di belakang proxy (buat rate limit) |
+Every request needs `Authorization: Bearer $ADMIN_API_TOKEN`.
+
+| Method | Path | What |
+| --- | --- | --- |
+| GET | `/api/admin/friends` | list letters |
+| POST | `/api/admin/friends` | create (JSON, or multipart with `photo`/`song` files) |
+| GET | `/api/admin/friends/:id` | one letter + its replies |
+| PATCH | `/api/admin/friends/:id` | update any field |
+| DELETE | `/api/admin/friends/:id` | delete letter, replies, files |
+| PUT | `/api/admin/friends/:id/photo` | upload/replace photo (multipart field `file`) |
+| DELETE | `/api/admin/friends/:id/photo` | remove photo |
+| PUT | `/api/admin/friends/:id/song` | upload/replace song (multipart field `file`) |
+| DELETE | `/api/admin/friends/:id/song` | remove song |
+| GET | `/api/admin/replies` | all replies, newest first |
+
+Fields: `name`, `password`, `hint`, `letter`, `song_title`, `song_artist`, `song_note`, `photo_note`.
+
+```bash
+API=http://localhost:3000/api/admin; T="Authorization: Bearer $ADMIN_API_TOKEN"
+
+# write a letter
+curl -H "$T" -H 'Content-Type: application/json' $API/friends -d '{
+  "name": "Aysek", "password": "gula", "hint": "our favourite snack",
+  "letter": "Hi you.\n\nThank you for everything.",
+  "song_title": "Our Song", "song_artist": "Someone", "song_note": "Every drive home."
+}'
+
+# add the song and photo (id from the response above)
+curl -H "$T" -X PUT -F file=@song.mp3 $API/friends/1/song
+curl -H "$T" -X PUT -F file=@us.jpg   $API/friends/1/photo
+
+# read replies
+curl -H "$T" $API/replies
+```
+
+Songs: MP3, M4A, AAC, OGG or WAV, max 25 MB. Photos: JPG, PNG, WebP or GIF, max 15 MB.
 
 ## Deploy
 
-Butuh disk persisten buat file SQLite. Paling gampang **Fly.io**:
+The app no longer stores anything on its own disk, so any Docker host works (Fly.io, Railway, Render, a VPS). No volume needed.
 
 ```bash
 fly launch --no-deploy
-fly volumes create data --size 1
-# di fly.toml tambahin:  [mounts] source="data" destination="/data"
-fly secrets set ADMIN_PASSWORD=... SESSION_SECRET=$(openssl rand -hex 32) SENDER_NAME=Neval PROXY_HEADER=Fly-Client-IP
+fly secrets set DATABASE_URL=... SUPABASE_URL=... SUPABASE_SERVICE_KEY=... \
+  ADMIN_PASSWORD=... ADMIN_API_TOKEN=$(openssl rand -hex 32) SESSION_SECRET=$(openssl rand -hex 32) \
+  SENDER_NAME=Neval PROXY_HEADER=Fly-Client-IP
 fly deploy
 ```
-
-Railway / Render juga bisa pakai `Dockerfile` ini — pasang volume di `/data`.
