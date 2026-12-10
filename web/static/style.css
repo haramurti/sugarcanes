@@ -405,3 +405,33 @@ body.w-lock { overflow: hidden; }
 .code-field::placeholder { letter-spacing: 0; }
 .code-form .error-text { text-align: center; }
 .home .foot { margin-top: 18vh; }
+
+/* ---------- Mini player: sticks to the top while reading ---------- */
+.mini {
+  position: sticky; top: max(10px, env(safe-area-inset-top)); z-index: 20;
+  display: flex; align-items: center; gap: 12px;
+  margin: 0 0 16px; padding: 8px 8px 8px 8px; border-radius: 16px;
+  background: color-mix(in srgb, var(--paper) 94%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  box-shadow: 0 1px 0 rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.08);
+  overflow: hidden;
+  transition: opacity .35s ease, transform .35s cubic-bezier(.2,.8,.2,1);
+}
+.mini.away { opacity: 0; transform: translateY(-12px); pointer-events: none; }
+.mini-cover { flex: none; width: 40px; height: 40px; border-radius: 8px; overflow: hidden; background: var(--label); display: grid; place-items: center; }
+.mini-cover img { width: 100%; height: 100%; object-fit: cover; }
+.mini-cover .cube { width: 14px; height: 14px; border-radius: 3px; background: var(--paper); opacity: .9; }
+.mini-text { flex: 1; min-width: 0; }
+.mini-title, .mini-artist { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini-title { font-weight: 600; font-size: .9375rem; color: var(--label); }
+.mini-artist { font-size: .8125rem; color: var(--label-2); }
+.mini-play {
+  flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; cursor: pointer;
+  background: var(--label); color: var(--paper); display: grid; place-items: center;
+}
+.mini-play svg { width: 20px; height: 20px; grid-area: 1 / 1; }
+.mini-play .i-pause, .mini.playing .mini-play .i-play { display: none; }
+.mini.playing .mini-play .i-pause { display: block; }
+.mini-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: color-mix(in srgb, var(--label) 10%, transparent); }
+.mini-progress span { display: block; height: 100%; width: 0; background: var(--label); transition: width .25s linear; }
+@media (prefers-reduced-motion: reduce) { .mini { transition: none; } }

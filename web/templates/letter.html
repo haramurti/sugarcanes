@@ -54,6 +54,21 @@
     </span>
   </nav>
 
+  {{if $f.SongPath}}
+  <div class="mini" data-mini>
+    <div class="mini-cover" aria-hidden="true">{{if $f.PhotoPath}}<img src="{{$m}}/photo" alt="">{{else}}<div class="cube"></div>{{end}}</div>
+    <div class="mini-text">
+      <p class="mini-title">{{if $f.SongTitle}}{{$f.SongTitle}}{{else}}Our song{{end}}</p>
+      <p class="mini-artist">{{if $f.SongArtist}}{{$f.SongArtist}}{{else}}for {{$f.Name}}{{end}}</p>
+    </div>
+    <button class="mini-play" type="button" data-mini-toggle aria-label="Play">
+      <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>
+      <svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg>
+    </button>
+    <span class="mini-progress" aria-hidden="true"><span data-mini-bar></span></span>
+  </div>
+  {{end}}
+
   <article class="letter reveal">
     <p class="letter-date">{{date $f.CreatedAt}}</p>
     <p class="letter-greet">Dear {{$f.Name}},</p>

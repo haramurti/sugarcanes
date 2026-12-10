@@ -47,6 +47,27 @@ document.querySelectorAll('[data-player]').forEach(function (p) {
   scrub.addEventListener('input', function () { if (a.duration) a.currentTime = scrub.value / 1000 * a.duration; paint(); });
 });
 
+// Mini "now playing" bar that stays on top while reading; it hides once the
+// full player at the end of the letter is on screen.
+(function () {
+  var mini = document.querySelector('[data-mini]');
+  var a = document.querySelector('[data-player] audio');
+  if (!mini || !a) return;
+  var btn = mini.querySelector('[data-mini-toggle]'), bar = mini.querySelector('[data-mini-bar]');
+  btn.addEventListener('click', function () { a.paused ? a.play() : a.pause(); });
+  a.addEventListener('play', function () { mini.classList.add('playing'); btn.setAttribute('aria-label', 'Pause'); });
+  a.addEventListener('pause', function () { mini.classList.remove('playing'); btn.setAttribute('aria-label', 'Play'); });
+  a.addEventListener('timeupdate', function () {
+    if (a.duration && isFinite(a.duration)) bar.style.width = (a.currentTime / a.duration * 100) + '%';
+  });
+  var full = document.querySelector('.song');
+  if (full && 'IntersectionObserver' in window) {
+    new IntersectionObserver(function (es) {
+      mini.classList.toggle('away', es[0].isIntersecting);
+    }, { threshold: 0.25 }).observe(full);
+  }
+})();
+
 // Wrapped-style story intro shown each time a letter opens.
 (function () {
   var w = document.querySelector('[data-wrapped]');

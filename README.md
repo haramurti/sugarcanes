@@ -68,9 +68,9 @@ Songs: MP3, M4A, AAC, OGG or WAV, max 25 MB. Photos: JPG, PNG, WebP or GIF, max 
 
 ## Deploy to Vercel
 
-The same Fiber app runs as one Vercel function: `api/index.go` wraps it and `vercel.json` sends every URL there.
+Vercel's Go preset finds `cmd/server/main.go` and runs it as a normal server, same as locally.
 
-1. On vercel.com: **Add New → Project**, import this GitHub repo. Framework preset: **Other**. Leave build settings empty.
+1. On vercel.com: **Add New → Project**, import this GitHub repo. Framework preset: **Go**. Leave build settings empty.
 2. In **Settings → Environment Variables**, add the values from your `.env`, plus:
 
    | Name | Value |
