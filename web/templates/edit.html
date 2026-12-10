@@ -10,8 +10,7 @@
     <form class="card form" method="post" action="/admin/friends/{{.Friend.ID}}" enctype="multipart/form-data">
       <label>Friend’s name<input class="field" name="name" value="{{.Friend.Name}}" required maxlength="60"></label>
       <label>New password <span class="opt">(leave blank to keep)</span><input class="field" name="password" autocomplete="new-password"></label>
-      <label>Password hint<input class="field" name="hint" value="{{.Friend.Hint}}" maxlength="120"></label>
-      <label>Letter<textarea class="field textarea letter-input" name="letter" rows="16">{{.Friend.Letter}}</textarea></label>
+            <label>Letter<textarea class="field textarea letter-input" name="letter" rows="16">{{.Friend.Letter}}</textarea></label>
       <fieldset class="extras">
         <legend>Song &amp; photo <span class="opt">(optional)</span></legend>
         {{if .NoStorage}}<p class="hint">Uploads are off until Supabase Storage is configured.</p>{{end}}

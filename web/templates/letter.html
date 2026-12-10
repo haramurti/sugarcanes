@@ -1,6 +1,6 @@
 {{define "content"}}
 {{$f := .Friend}}{{$m := .Media}}
-{{if not .Locked}}{{if not .Sent}}
+{{if not .Sent}}
 <div class="wrapped" data-wrapped role="dialog" aria-modal="true" aria-label="A little intro">
   <div class="w-bars" aria-hidden="true"></div>
   <button class="w-skip" type="button" data-skip>Skip</button>
@@ -44,33 +44,16 @@
 
   <p class="w-hint" aria-hidden="true">tap to continue</p>
 </div>
-{{end}}{{end}}
+{{end}}
 
 <main class="page">
   <nav class="navbar">
-    <a class="back" href="/"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2L2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>All</a>
-    {{if not .Locked}}
     <span class="nav-actions">
       <button class="link-btn" type="button" data-replay>Replay Intro</button>
       <form method="post" action="/f/{{$f.Slug}}/lock"><button class="link-btn" type="submit">Lock</button></form>
     </span>
-    {{end}}
   </nav>
 
-  {{if .Locked}}
-  <section class="lock">
-    <span class="avatar avatar-lg" style="--h: {{hue $f.Name}}">{{initial $f.Name}}</span>
-    <h1 class="title-1">For {{$f.Name}}</h1>
-    <p class="lede">There’s a letter waiting for you. Enter your password to open it.</p>
-    <form class="lock-form" method="post" action="/f/{{$f.Slug}}/unlock">
-      <label class="sr-only" for="pw">Password</label>
-      <input class="field{{if .Error}} field-error{{end}}" id="pw" name="password" type="password" placeholder="Password" autocomplete="current-password" required autofocus {{if .Error}}aria-describedby="pw-err" aria-invalid="true"{{end}}>
-      {{if .Error}}<p id="pw-err" class="error-text">That’s not quite it. Try again.</p>{{end}}
-      {{if $f.Hint}}<p class="hint">Hint: {{$f.Hint}}</p>{{end}}
-      <button class="btn btn-primary" type="submit">Open Letter</button>
-    </form>
-  </section>
-  {{else}}
   <article class="letter reveal">
     <p class="letter-date">{{date $f.CreatedAt}}</p>
     <p class="letter-greet">Dear {{$f.Name}},</p>
@@ -143,6 +126,5 @@
     </ul>
     {{end}}
   </section>
-  {{end}}
 </main>
 {{end}}

@@ -398,3 +398,10 @@ body.w-lock { overflow: hidden; }
 .reply .title-2, .large-title { font-family: var(--font-display); font-weight: 400; letter-spacing: -0.02em; }
 .reply .title-2 { font-size: 2rem; }
 .large-title { font-size: 2.75rem; }
+
+/* ---------- Home: code entry ---------- */
+.code-form { display: grid; gap: 12px; max-width: 360px; margin: 8px auto 0; }
+.code-field { text-align: center; font-size: 1.25rem; letter-spacing: 0.08em; }
+.code-field::placeholder { letter-spacing: 0; }
+.code-form .error-text { text-align: center; }
+.home .foot { margin-top: 18vh; }

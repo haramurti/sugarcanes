@@ -30,8 +30,7 @@
       <form class="card form" method="post" action="/admin/friends" enctype="multipart/form-data">
         <label>Friend’s name<input class="field" name="name" required maxlength="60"></label>
         <label>Password<input class="field" name="password" required autocomplete="new-password"></label>
-        <label>Password hint <span class="opt">(optional)</span><input class="field" name="hint" maxlength="120"></label>
-        <label>Letter<textarea class="field textarea letter-input" name="letter" rows="12" placeholder="Separate paragraphs with a blank line."></textarea></label>
+                <label>Letter<textarea class="field textarea letter-input" name="letter" rows="12" placeholder="Separate paragraphs with a blank line."></textarea></label>
         <fieldset class="extras">
           <legend>Song &amp; photo <span class="opt">(optional)</span></legend>
           {{if .NoStorage}}<p class="hint">Uploads are off until Supabase Storage is configured.</p>{{end}}

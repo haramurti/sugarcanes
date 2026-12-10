@@ -49,6 +49,7 @@ func env(k, def string) string {
 }
 
 func main() {
+	loadDotEnv(".env")
 	preview := os.Getenv("DEV_PREVIEW") != ""
 	dsn := os.Getenv("DATABASE_URL")
 	var store *Store
@@ -124,7 +125,7 @@ func main() {
 
 	f.Get("/", app.home)
 	f.Get("/f/:slug", app.letter)
-	f.Post("/f/:slug/unlock", slow, app.unlock)
+	f.Post("/unlock", slow, app.unlock)
 	f.Post("/f/:slug/reply", slow, app.reply)
 	f.Post("/f/:slug/lock", app.lock)
 	f.Get("/f/:slug/photo", app.mediaFile("photo"))
@@ -180,9 +181,9 @@ func (a *App) loadTemplates() {
 			months := []string{"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"}
 			return months[t.Month()-1] + " " + strconv.Itoa(t.Day()) + ", " + strconv.Itoa(t.Year())
 		},
-		"sender":   func() string { return a.senderName },
-		"seq":      func(n int) []struct{} { return make([]struct{}, n) },
-		"version":  func() string { return bootVersion },
+		"sender":  func() string { return a.senderName },
+		"seq":     func(n int) []struct{} { return make([]struct{}, n) },
+		"version": func() string { return bootVersion },
 	}
 	a.tpl = map[string]*template.Template{}
 	for _, name := range []string{"home", "letter", "admin", "edit", "error"} {
@@ -270,11 +271,7 @@ func (a *App) requireAdmin(c *fiber.Ctx) error {
 // ---------- friend pages ----------
 
 func (a *App) home(c *fiber.Ctx) error {
-	friends, err := a.store.Friends()
-	if err != nil {
-		return err
-	}
-	return a.render(c, "home", fiber.Map{"Title": "Sugar Cubes", "Friends": friends})
+	return a.render(c, "home", fiber.Map{"Title": "Sugar Cubes", "Error": c.Query("wrong") == "1"})
 }
 
 func (a *App) friend(c *fiber.Ctx) (*Friend, error) {
@@ -285,17 +282,16 @@ func (a *App) friend(c *fiber.Ctx) (*Friend, error) {
 	return f, nil
 }
 
+// toHome sends anyone without access back to the code screen. Unknown and
+// locked letters look the same, so nobody can find out who has a letter.
+func toHome(c *fiber.Ctx) error { return c.Redirect("/", fiber.StatusSeeOther) }
+
 func (a *App) letter(c *fiber.Ctx) error {
 	f, err := a.friend(c)
-	if err != nil {
-		return err
+	if err != nil || !a.unlocked(c, f) {
+		return toHome(c)
 	}
 	data := fiber.Map{"Title": "For " + f.Name, "Friend": f, "Media": "/f/" + f.Slug, "Sent": c.Query("sent") == "1"}
-	if !a.unlocked(c, f) {
-		data["Locked"] = true
-		data["Error"] = c.Query("wrong") == "1"
-		return a.render(c, "letter", data)
-	}
 	replies, err := a.store.Replies(f.ID)
 	if err != nil {
 		return err
@@ -305,12 +301,9 @@ func (a *App) letter(c *fiber.Ctx) error {
 }
 
 func (a *App) unlock(c *fiber.Ctx) error {
-	f, err := a.friend(c)
+	f, err := a.store.FriendByPassword(strings.TrimSpace(c.FormValue("password")))
 	if err != nil {
-		return err
-	}
-	if !f.CheckPassword(c.FormValue("password")) {
-		return c.Redirect("/f/"+f.Slug+"?wrong=1", fiber.StatusSeeOther)
+		return c.Redirect("/?wrong=1", fiber.StatusSeeOther)
 	}
 	a.store.MarkOpened(f.ID)
 	a.setSession(c, friendCookie(f.ID), strconv.FormatInt(f.ID, 10), 30*24*time.Hour)
@@ -320,7 +313,7 @@ func (a *App) unlock(c *fiber.Ctx) error {
 func (a *App) lock(c *fiber.Ctx) error {
 	f, err := a.friend(c)
 	if err != nil {
-		return err
+		return toHome(c)
 	}
 	a.clearSession(c, friendCookie(f.ID))
 	return c.Redirect("/", fiber.StatusSeeOther)
@@ -332,7 +325,7 @@ func (a *App) reply(c *fiber.Ctx) error {
 		return err
 	}
 	if !a.unlocked(c, f) {
-		return c.Redirect("/f/"+f.Slug, fiber.StatusSeeOther)
+		return toHome(c)
 	}
 	if err := a.store.AddReply(f.ID, c.FormValue("body")); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
@@ -340,3 +333,29 @@ func (a *App) reply(c *fiber.Ctx) error {
 	return c.Redirect("/f/"+f.Slug+"?sent=1#balasan", fiber.StatusSeeOther)
 }
 
+// loadDotEnv reads KEY=VALUE lines from a local .env file. Variables already
+// set in the environment win, so production config is never overridden.
+func loadDotEnv(path string) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		k, v, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		k = strings.TrimSpace(k)
+		if i := strings.Index(v, " #"); i >= 0 {
+			v = v[:i]
+		}
+		v = strings.Trim(strings.TrimSpace(v), `"'`)
+		if _, set := os.LookupEnv(k); !set {
+			os.Setenv(k, v)
+		}
+	}
+}

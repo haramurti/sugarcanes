@@ -28,14 +28,15 @@ func (a *App) mountPreview(f *fiber.App, assets string) {
 	}
 	f.Get("/dev/preview", func(c *fiber.Ctx) error {
 		fr := sample(c)
+		if c.Query("locked") == "1" {
+			return a.render(c, "home", fiber.Map{"Title": "Sugar Cubes", "Error": c.Query("wrong") == "1"})
+		}
 		return a.render(c, "letter", fiber.Map{"Title": "For " + fr.Name, "Friend": fr, "Media": "/dev/preview",
-			"Locked": c.Query("locked") == "1", "Sent": c.Query("sent") == "1",
+			"Sent": c.Query("sent") == "1",
 			"Replies": []Reply{{Body: "Aww, thank you! I love you too.", CreatedAt: time.Now()}}})
 	})
 	f.Get("/dev/preview/home", func(c *fiber.Ctx) error {
-		fr := sample(c)
-		other := &Friend{Name: "Rara", Slug: "rara"}
-		return a.render(c, "home", fiber.Map{"Title": "Sugar Cubes", "Friends": []*Friend{fr, other}})
+		return a.render(c, "home", fiber.Map{"Title": "Sugar Cubes", "Error": c.Query("wrong") == "1"})
 	})
 	for _, kind := range []string{"photo", "song"} {
 		kind := kind

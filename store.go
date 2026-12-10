@@ -126,6 +126,44 @@ func (s *Store) FriendByID(id int64) (*Friend, error) {
 	return scanFriend(s.db.QueryRow(`SELECT `+friendCols+` FROM friends f WHERE f.id = $1`, id))
 }
 
+// FriendByPassword finds the letter whose code matches pw (codes are unique).
+func (s *Store) FriendByPassword(pw string) (*Friend, error) {
+	id, err := s.matchPassword(pw, 0)
+	if err != nil {
+		return nil, err
+	}
+	if id == 0 {
+		return nil, sql.ErrNoRows
+	}
+	return s.FriendByID(id)
+}
+
+// matchPassword returns the id of a letter (other than except) whose code is pw, or 0.
+func (s *Store) matchPassword(pw string, except int64) (int64, error) {
+	if pw == "" {
+		return 0, nil
+	}
+	rows, err := s.db.Query(`SELECT id, password_hash FROM friends WHERE id <> $1`, except)
+	if err != nil {
+		return 0, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var h string
+		if err := rows.Scan(&id, &h); err != nil {
+			return 0, err
+		}
+		if bcrypt.CompareHashAndPassword([]byte(h), []byte(pw)) == nil {
+			return id, nil
+		}
+	}
+	return 0, rows.Err()
+}
+
+// ErrCodeTaken means another letter already uses this code.
+var ErrCodeTaken = errors.New("another letter already uses this password, pick a different one")
+
 func (f *Friend) CheckPassword(pw string) bool {
 	return bcrypt.CompareHashAndPassword([]byte(f.hash), []byte(pw)) == nil
 }
@@ -145,6 +183,11 @@ type FriendInput struct {
 func (s *Store) CreateFriend(in FriendInput) (*Friend, error) {
 	if in.Name == nil || strings.TrimSpace(*in.Name) == "" || in.Password == nil || *in.Password == "" {
 		return nil, errors.New("name and password are required")
+	}
+	if id, err := s.matchPassword(*in.Password, 0); err != nil {
+		return nil, err
+	} else if id != 0 {
+		return nil, ErrCodeTaken
 	}
 	h, err := bcrypt.GenerateFromPassword([]byte(*in.Password), bcrypt.DefaultCost)
 	if err != nil {
@@ -190,6 +233,11 @@ func (s *Store) UpdateFriend(id int64, in FriendInput) error {
 		add("name", trim(in.Name))
 	}
 	if in.Password != nil && *in.Password != "" {
+		if other, err := s.matchPassword(*in.Password, id); err != nil {
+			return err
+		} else if other != 0 {
+			return ErrCodeTaken
+		}
 		h, err := bcrypt.GenerateFromPassword([]byte(*in.Password), bcrypt.DefaultCost)
 		if err != nil {
 			return err
