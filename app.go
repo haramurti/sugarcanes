@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	_ "time/tzdata" // timezone data even where the OS has none
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/filesystem"
@@ -59,6 +60,14 @@ func env(k, def string) string {
 // New builds the whole web app from environment variables. The local server
 // (cmd/server) and the Vercel function (api/index.go) both call it.
 func New() (*fiber.App, error) {
+	// Vercel reserves TZ, so the timezone for letter dates comes from APP_TZ.
+	if tz := os.Getenv("APP_TZ"); tz != "" {
+		if loc, err := time.LoadLocation(tz); err == nil {
+			time.Local = loc
+		} else {
+			log.Println("⚠️  APP_TZ:", err)
+		}
+	}
 	preview := os.Getenv("DEV_PREVIEW") != ""
 	dsn := os.Getenv("DATABASE_URL")
 	var store *Store

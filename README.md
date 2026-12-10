@@ -79,7 +79,7 @@ The same Fiber app runs as one Vercel function: `api/index.go` wraps it and `ver
    | `ADMIN_PASSWORD`, `ADMIN_API_TOKEN`, `SESSION_SECRET`, `SENDER_NAME` | same as `.env` |
    | `COOKIE_SECURE` | `true` |
    | `PROXY_HEADER` | `X-Forwarded-For` |
-   | `TZ` | `Asia/Jakarta` |
+   | `APP_TZ` | `Asia/Jakarta` |
 
 3. Deploy. Every push to `main` redeploys.
 
