@@ -48,50 +48,67 @@ func sniffType(kind string, head []byte, filename string) string {
 	return ""
 }
 
-// putMedia uploads a song or photo for a letter and replaces the old one.
+// putMedia uploads a song or cover from a form and replaces the old one.
 func (a *App) putMedia(f *Friend, kind string, fh *multipart.FileHeader) error {
-	if a.media == nil {
-		return fiber.NewError(fiber.StatusServiceUnavailable, "Storage isn't configured (set SUPABASE_URL and SUPABASE_SERVICE_KEY).")
-	}
 	if fh.Size > mediaLimits[kind] {
-		return fiber.NewError(fiber.StatusBadRequest, "That "+kind+" file is too big (max "+strconv.FormatInt(mediaLimits[kind]>>20, 10)+" MB).")
+		return tooBig(kind)
 	}
-	file, err := fh.Open()
-	if err != nil {
-		return err
-	}
-	defer file.Close()
-	data, err := io.ReadAll(file)
+	data, err := readUpload(fh)
 	if err != nil {
 		return err
 	}
 	return a.storeMedia(f, kind, fh.Filename, data)
 }
 
-// storeMedia checks, uploads and attaches a song or photo, then deletes the old file.
-func (a *App) storeMedia(f *Friend, kind, filename string, data []byte) error {
+func tooBig(kind string) error {
+	return fiber.NewError(fiber.StatusBadRequest, "That "+kind+" file is too big (max "+strconv.FormatInt(mediaLimits[kind]>>20, 10)+" MB).")
+}
+
+// readUpload reads a multipart file into memory.
+func readUpload(fh *multipart.FileHeader) ([]byte, error) {
+	file, err := fh.Open()
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+	return io.ReadAll(file)
+}
+
+// uploadFile checks a file's size and real type and puts it in storage.
+func (a *App) uploadFile(f *Friend, kind, filename string, data []byte) (string, error) {
+	if a.media == nil {
+		return "", fiber.NewError(fiber.StatusServiceUnavailable, "Storage isn't configured (set SUPABASE_URL and SUPABASE_SERVICE_KEY).")
+	}
 	if int64(len(data)) > mediaLimits[kind] {
-		return fiber.NewError(fiber.StatusBadRequest, "That "+kind+" file is too big (max "+strconv.FormatInt(mediaLimits[kind]>>20, 10)+" MB).")
+		return "", tooBig(kind)
 	}
 	ct := sniffType(kind, data[:min(len(data), 512)], filename)
 	if ct == "" {
 		if kind == "song" {
-			return fiber.NewError(fiber.StatusBadRequest, "Use an MP3, M4A, AAC, OGG or WAV file for the song.")
+			return "", fiber.NewError(fiber.StatusBadRequest, "Use an MP3, M4A, AAC, OGG or WAV file for the song.")
 		}
-		return fiber.NewError(fiber.StatusBadRequest, "Use a JPG, PNG, WebP or GIF image for the "+kind+".")
+		return "", fiber.NewError(fiber.StatusBadRequest, "Use a JPG, PNG, WebP or GIF image for the "+kind+".")
 	}
 	rnd := make([]byte, 6)
 	rand.Read(rnd)
 	path := kind + "s/" + strconv.FormatInt(f.ID, 10) + "-" + hex.EncodeToString(rnd) + mediaTypes[kind][ct]
 	if err := a.media.Upload(path, ct, data); err != nil {
+		return "", err
+	}
+	return path, nil
+}
+
+// storeMedia checks, uploads and attaches a song or cover, then deletes the old file.
+func (a *App) storeMedia(f *Friend, kind, filename string, data []byte) error {
+	path, err := a.uploadFile(f, kind, filename, data)
+	if err != nil {
 		return err
 	}
 	if err := a.store.SetMedia(f.ID, kind, path); err != nil {
 		a.media.Delete(path)
 		return err
 	}
-	old := f.MediaPath(kind)
-	a.media.Delete(old)
+	a.media.Delete(f.MediaPath(kind))
 	return nil
 }
 
@@ -109,7 +126,53 @@ func (a *App) removeMedia(f *Friend, kind string) error {
 	return nil
 }
 
-// mediaFile sends a short-lived link to a letter's song/photo, only to someone who unlocked it (or the admin).
+// addPhoto checks, uploads and appends one photo to the letter's strip.
+func (a *App) addPhoto(f *Friend, filename string, data []byte) error {
+	path, err := a.uploadFile(f, "photo", filename, data)
+	if err != nil {
+		return err
+	}
+	if err := a.store.AddPhoto(f.ID, path); err != nil {
+		a.media.Delete(path)
+		return err
+	}
+	return nil
+}
+
+func (a *App) removePhoto(f *Friend, photoID int64) error {
+	path, err := a.store.DeletePhoto(f.ID, photoID)
+	if err != nil {
+		return fiber.ErrNotFound
+	}
+	if a.media != nil {
+		a.media.Delete(path)
+	}
+	return nil
+}
+
+// deleteAllMedia removes every stored file of a letter (after the letter is deleted).
+func (a *App) deleteAllMedia(f *Friend) {
+	if a.media == nil {
+		return
+	}
+	for _, k := range MediaKinds {
+		a.media.Delete(f.MediaPath(k))
+	}
+	for _, p := range f.Photos {
+		a.media.Delete(p.Path)
+	}
+}
+
+func (a *App) signedRedirect(c *fiber.Ctx, path string) error {
+	u, err := a.media.SignedURL(path, 2*time.Hour)
+	if err != nil {
+		return err
+	}
+	c.Set("Cache-Control", "private, no-store")
+	return c.Redirect(u, fiber.StatusFound)
+}
+
+// mediaFile sends a short-lived link to a letter's song/cover, only to someone who unlocked it (or the admin).
 func (a *App) mediaFile(kind string) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		f, err := a.friend(c)
@@ -120,13 +183,32 @@ func (a *App) mediaFile(kind string) fiber.Handler {
 		if path == "" || a.media == nil || !(a.unlocked(c, f) || a.isAdmin(c)) {
 			return fiber.ErrNotFound
 		}
-		u, err := a.media.SignedURL(path, 2*time.Hour)
-		if err != nil {
-			return err
-		}
-		c.Set("Cache-Control", "private, no-store")
-		return c.Redirect(u, fiber.StatusFound)
+		return a.signedRedirect(c, path)
 	}
+}
+
+// photoFile sends a short-lived link to one photo of the strip; without an id, the first one.
+func (a *App) photoFile(c *fiber.Ctx) error {
+	f, err := a.friend(c)
+	if err != nil {
+		return err
+	}
+	if a.media == nil || len(f.Photos) == 0 || !(a.unlocked(c, f) || a.isAdmin(c)) {
+		return fiber.ErrNotFound
+	}
+	path := f.Photos[0].Path
+	if id := c.Params("pid"); id != "" {
+		path = ""
+		for _, p := range f.Photos {
+			if strconv.FormatInt(p.ID, 10) == id {
+				path = p.Path
+			}
+		}
+		if path == "" {
+			return fiber.ErrNotFound
+		}
+	}
+	return a.signedRedirect(c, path)
 }
 
 // ---------- form helpers ----------
@@ -164,6 +246,26 @@ func (a *App) applyUploads(c *fiber.Ctx, f *Friend) error {
 			}
 		} else if c.FormValue("remove_"+kind) == "1" {
 			if err := a.removeMedia(f, kind); err != nil {
+				return err
+			}
+		}
+	}
+	if mf, err := c.MultipartForm(); err == nil {
+		for _, id := range mf.Value["remove_photo"] {
+			pid, _ := strconv.ParseInt(id, 10, 64)
+			if err := a.removePhoto(f, pid); err != nil {
+				return err
+			}
+		}
+		for _, fh := range append(mf.File["photos"], mf.File["photo"]...) {
+			if fh.Size == 0 {
+				continue
+			}
+			data, err := readUpload(fh)
+			if err == nil {
+				err = a.addPhoto(f, fh.Filename, data)
+			}
+			if err != nil {
 				return err
 			}
 		}
@@ -258,11 +360,7 @@ func (a *App) adminDelete(c *fiber.Ctx) error {
 	if err := a.store.DeleteFriend(f.ID); err != nil {
 		return err
 	}
-	if a.media != nil {
-		for _, k := range MediaKinds {
-			a.media.Delete(f.MediaPath(k))
-		}
-	}
+	a.deleteAllMedia(f)
 	return c.Redirect("/admin?ok=deleted", fiber.StatusSeeOther)
 }
 
@@ -275,8 +373,10 @@ func (a *App) adminDelete(c *fiber.Ctx) error {
 //   GET    /api/admin/friends/:id          one letter + its replies
 //   PATCH  /api/admin/friends/:id          update any fields (JSON or multipart)
 //   DELETE /api/admin/friends/:id          delete letter, replies and media
-//   PUT    /api/admin/friends/:id/photo    upload/replace photo (multipart field "file")
-//   DELETE /api/admin/friends/:id/photo
+//   POST   /api/admin/friends/:id/photos   add photos to the strip (multipart field "file", repeatable)
+//   DELETE /api/admin/friends/:id/photos/:pid
+//   PUT    /api/admin/friends/:id/cover    upload/replace album cover (multipart field "file")
+//   DELETE /api/admin/friends/:id/cover
 //   PUT    /api/admin/friends/:id/song     upload/replace song (multipart field "file")
 //   DELETE /api/admin/friends/:id/song
 //   GET    /api/admin/replies              all replies, newest first
@@ -371,11 +471,7 @@ func (a *App) mountAPI(r fiber.Router) {
 		if err := a.store.DeleteFriend(f.ID); err != nil {
 			return apiErr(c, err)
 		}
-		if a.media != nil {
-			for _, k := range MediaKinds {
-				a.media.Delete(f.MediaPath(k))
-			}
-		}
+		a.deleteAllMedia(f)
 		return c.SendStatus(fiber.StatusNoContent)
 	})
 	for _, kind := range MediaKinds {
@@ -406,6 +502,39 @@ func (a *App) mountAPI(r fiber.Router) {
 			return c.SendStatus(fiber.StatusNoContent)
 		})
 	}
+	// Photos: POST adds every multipart "file" field to the strip.
+	r.Post("/friends/:id/photos", func(c *fiber.Ctx) error {
+		f, err := a.adminFriend(c)
+		if err != nil {
+			return apiErr(c, err)
+		}
+		mf, err := c.MultipartForm()
+		if err != nil || len(mf.File["file"]) == 0 {
+			return apiErr(c, fiber.NewError(fiber.StatusBadRequest, `send the photos as multipart field "file" (repeat it for more)`))
+		}
+		for _, fh := range mf.File["file"] {
+			data, err := readUpload(fh)
+			if err == nil {
+				err = a.addPhoto(f, fh.Filename, data)
+			}
+			if err != nil {
+				return apiErr(c, err)
+			}
+		}
+		f, _ = a.store.FriendByID(f.ID)
+		return c.JSON(f)
+	})
+	r.Delete("/friends/:id/photos/:pid", func(c *fiber.Ctx) error {
+		f, err := a.adminFriend(c)
+		if err != nil {
+			return apiErr(c, err)
+		}
+		pid, _ := strconv.ParseInt(c.Params("pid"), 10, 64)
+		if err := a.removePhoto(f, pid); err != nil {
+			return apiErr(c, err)
+		}
+		return c.SendStatus(fiber.StatusNoContent)
+	})
 	r.Get("/replies", func(c *fiber.Ctx) error {
 		reps, err := a.store.Replies(0)
 		if err != nil {

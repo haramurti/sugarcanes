@@ -17,7 +17,7 @@
     <p class="w-small w-late">It’s been a while coming.</p>
   </section>
 
-  {{if $f.PhotoPath}}
+  {{if $f.Photos}}
   <section class="w-slide w-c" data-len="5500">
     <div class="w-glow" aria-hidden="true"></div>
     <p class="w-kicker">remember this?</p>
@@ -70,26 +70,77 @@
   {{end}}
 
   <article class="letter reveal">
+    <svg class="vine-top" viewBox="0 0 400 78" preserveAspectRatio="xMidYMin meet" aria-hidden="true" focusable="false">
+      <path class="v-stem" fill="none" d="M-4 46C40 22 70 58 112 40s70-30 104-8 64 22 100 4 58-18 88 2"/>
+      <path class="v-stem thin" fill="none" d="M112 40c10-14 26-20 40-16M216 32c-6-12-2-22 8-28M316 36c12 10 26 14 40 8"/>
+      <use href="#v-rose" transform="translate(70 44) scale(1.25)"/>
+      <use href="#v-rose" transform="translate(214 30) scale(1.05) rotate(-12)"/>
+      <use href="#v-rose" transform="translate(338 38) scale(.9) rotate(10)"/>
+      <use href="#v-bud" transform="translate(152 24) rotate(70)"/>
+      <use href="#v-bud" transform="translate(224 4) rotate(20)"/>
+      <use href="#v-bud" transform="translate(356 44) rotate(110)"/>
+      <use href="#v-leaf" transform="translate(30 36) rotate(-30)"/>
+      <use href="#v-leaf" transform="translate(96 46) rotate(30)"/>
+      <use href="#v-leaf" transform="translate(126 34) rotate(-60)"/>
+      <use href="#v-leaf" transform="translate(172 44) rotate(40)"/>
+      <use href="#v-leaf" transform="translate(262 40) rotate(20)"/>
+      <use href="#v-leaf" transform="translate(286 34) rotate(-40)"/>
+      <use href="#v-leaf" transform="translate(372 30) rotate(-20)"/>
+      <use href="#v-bloom" transform="translate(42 56)"/>
+      <use href="#v-bloom" transform="translate(186 18) scale(.8)"/>
+      <use href="#v-bloom" transform="translate(300 52) scale(.9)"/>
+      <use href="#v-bloom" transform="translate(392 52) scale(.7)"/>
+    </svg>
+    <svg class="vine-side vine-left" viewBox="0 0 30 420" aria-hidden="true" focusable="false">
+      <path class="v-stem" fill="none" d="M14 0c-8 40 8 70 0 110s10 80 0 120 8 80-2 120 6 50 2 70"/>
+      <use href="#v-leaf" transform="translate(12 40) rotate(-150)"/>
+      <use href="#v-leaf" transform="translate(10 82) rotate(-20)"/>
+      <use href="#v-rose" transform="translate(14 128) scale(.75)"/>
+      <use href="#v-leaf" transform="translate(12 172) rotate(-160)"/>
+      <use href="#v-bloom" transform="translate(20 214) scale(.8)"/>
+      <use href="#v-leaf" transform="translate(10 252) rotate(-30)"/>
+      <use href="#v-bud" transform="translate(12 300) rotate(-160)"/>
+      <use href="#v-leaf" transform="translate(12 340) rotate(-150)"/>
+      <use href="#v-bloom" transform="translate(8 384) scale(.7)"/>
+    </svg>
+    <svg class="vine-side vine-right" viewBox="0 0 30 420" aria-hidden="true" focusable="false">
+      <path class="v-stem" fill="none" d="M16 0c8 40-8 70 0 110s-10 80 0 120-8 80 2 120-6 50-2 70"/>
+      <use href="#v-leaf" transform="translate(18 30) rotate(-30)"/>
+      <use href="#v-bloom" transform="translate(10 70) scale(.8)"/>
+      <use href="#v-leaf" transform="translate(18 104) rotate(-160)"/>
+      <use href="#v-bud" transform="translate(16 150) rotate(-20)"/>
+      <use href="#v-leaf" transform="translate(18 196) rotate(-30)"/>
+      <use href="#v-rose" transform="translate(16 246) scale(.7)"/>
+      <use href="#v-leaf" transform="translate(18 292) rotate(-160)"/>
+      <use href="#v-bloom" transform="translate(22 340) scale(.7)"/>
+    </svg>
     <p class="letter-date">{{date $f.CreatedAt}}</p>
     <p class="letter-greet">Dear {{$f.Name}},</p>
     {{range paras $f.Letter}}<p>{{.}}</p>{{end}}
-    <p class="letter-sign">— {{sender}}</p>
+    <p class="letter-sign">— {{sender}} {{template "envelope" "env-inline"}}</p>
   </article>
 
-  {{if $f.PhotoPath}}
+  {{if $f.Photos}}
   <section class="photo-block reveal" aria-labelledby="photo-h">
-    <h2 id="photo-h" class="section-header">Us</h2>
-    <figure class="polaroid">
-      <img src="{{$m}}/photo" alt="{{if $f.PhotoNote}}{{$f.PhotoNote}}{{else}}Us{{end}}" loading="lazy">
-      {{if $f.PhotoNote}}<figcaption>{{$f.PhotoNote}}</figcaption>{{end}}
+    <h2 id="photo-h" class="section-header with-sprig">Us {{template "sprig"}}</h2>
+    <div class="strip-wrap">
+    {{template "sprig"}}
+    <figure class="strip{{if gt (len $f.Photos) 1}} strip-many{{end}}">
+      {{range $f.Photos}}<img src="{{$m}}/photo/{{.ID}}" alt="" loading="lazy">{{end}}
+      <figcaption>
+        {{if $f.PhotoNote}}<span class="strip-note">{{$f.PhotoNote}}</span>{{end}}
+        <span class="strip-mark">sugar cubes · {{date $f.CreatedAt}}</span>
+      </figcaption>
     </figure>
+    </div>
   </section>
   {{end}}
 
   {{if $f.SongPath}}
   <section class="song reveal" aria-labelledby="song-h">
-    <h2 id="song-h" class="section-header">A song that reminds me of you</h2>
+    <h2 id="song-h" class="section-header with-sprig">A song that reminds me of you {{template "sprig"}}</h2>
     <div class="card song-card">
+      {{template "corner"}}
       <div class="player" data-player>
         <div class="cover" aria-hidden="true">
           {{if $f.CoverPath}}<img src="{{$m}}/cover" alt="">{{else}}<div class="cover-blank"><div class="cube"></div></div>{{end}}
@@ -128,13 +179,17 @@
   {{end}}
 
   <section id="balasan" class="reply" aria-labelledby="reply-h">
-    <h2 id="reply-h" class="title-2">Write back</h2>
-    {{if .Sent}}<p class="banner" role="status">Sent. Thank you for writing back 🤍</p>{{end}}
-    <form method="post" action="/f/{{$f.Slug}}/reply" class="reply-form">
-      <label class="sr-only" for="body">Your reply</label>
-      <textarea class="field textarea" id="body" name="body" rows="6" maxlength="10000" placeholder="Write anything…" required></textarea>
-      <button class="btn btn-primary" type="submit">Send Reply</button>
-    </form>
+    <span class="reply-sprig">{{template "envelope" "env-fly"}}{{template "sprig"}}</span>
+    <h2 id="reply-h" class="sr-only">Write back</h2>
+    {{if .Sent}}<p class="banner" role="status">Sent. Thank you for writing back.</p>{{end}}
+    <details class="reply-toggle">
+      <summary class="reply-btn"><svg class="plane" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 2.5 2.8 10.2c-.7.3-.6 1.2.1 1.4l6.6 2 2 6.6c.2.7 1.1.8 1.4.1L21.5 2.5zM9.5 14.2l12-11.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg><span>{{if .Replies}}Write another note{{else}}Write back to {{sender}}{{end}}</span></summary>
+      <form method="post" action="/f/{{$f.Slug}}/reply" class="reply-form">
+        <label class="sr-only" for="body">Your reply</label>
+        <textarea class="field textarea" id="body" name="body" rows="6" maxlength="10000" placeholder="Write anything…" required></textarea>
+        <button class="btn btn-primary btn-send" type="submit"><svg class="plane" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 2.5 2.8 10.2c-.7.3-.6 1.2.1 1.4l6.6 2 2 6.6c.2.7 1.1.8 1.4.1L21.5 2.5zM9.5 14.2l12-11.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg><span>Send</span></button>
+      </form>
+    </details>
 
     {{if .Replies}}
     <h3 class="section-header">What you’ve sent</h3>

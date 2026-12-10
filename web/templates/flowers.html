@@ -1,0 +1,51 @@
+{{/* Shared line-drawn roses: one set of drawings, reused with <use>. */}}
+{{define "flower-defs"}}<svg class="vines" aria-hidden="true" focusable="false">
+  <defs>
+    <g id="v-rose" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path class="v-petal" d="M0 0c1.4-1.1 3 .2 2.2 1.9-.9 2-4.3 1.7-4.7-.9-.4-2.8 2.8-4.9 5.4-3.4 2.8 1.6 2.4 6-.6 7.3-3.4 1.5-7.3-.9-7.1-4.7"/>
+      <path class="v-petal" d="M-6.2 1.6c-.8 3.4 1.6 6.6 6.2 6.6s7-3.2 6.2-6.6"/>
+      <path class="v-petal" d="M-3.6 7.4c.4 1.6 2 2.4 3.6 2.4s3.2-.8 3.6-2.4"/>
+    </g>
+    <g id="v-bud" fill="none" stroke-linecap="round">
+      <path class="v-petal" d="M0 0c-2.2-1.6-2.2-5 0-7 2.2 2 2.2 5.4 0 7z"/>
+      <path class="v-leafline" d="M0 0c-1.6.8-2.8.4-3.6-.8M0 0c1.6.8 2.8.4 3.6-.8"/>
+    </g>
+    <path id="v-leaf" class="v-leafline" fill="none" stroke-linecap="round" d="M0 0c2.6-3.4 7.6-3.4 10.4 0-2.8 3.4-7.8 3.4-10.4 0zM.8 0h8.6"/>
+    <g id="v-bloom" class="v-tiny" fill="none">
+      <circle cx="0" cy="-2" r="1.5"/><circle cx="1.9" cy="-.6" r="1.5"/><circle cx="1.2" cy="1.6" r="1.5"/>
+      <circle cx="-1.2" cy="1.6" r="1.5"/><circle cx="-1.9" cy="-.6" r="1.5"/><circle cx="0" cy="0" r=".5" class="v-dot"/>
+    </g>
+    <g id="v-env" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <rect class="v-envline" x="0" y="0" width="24" height="16" rx="2"/>
+      <path class="v-envline" d="M1 1.5 12 9.5 23 1.5M1 15l8-6.5M23 15l-8-6.5"/>
+      <circle class="v-seal" cx="12" cy="9.6" r="1.6"/>
+    </g>
+  </defs>
+</svg>{{end}}
+
+{{/* A small sprig: one rose, a bud, leaves and tiny blossoms. Size it with CSS. */}}
+{{define "sprig"}}<svg class="sprig" viewBox="0 0 92 30" aria-hidden="true" focusable="false">
+  <path class="v-stem" fill="none" d="M2 22c14-8 26 6 40-2s24-14 36-6 12 4 12 4"/>
+  <use href="#v-rose" transform="translate(42 18) scale(1.05)"/>
+  <use href="#v-bud" transform="translate(74 12) rotate(60)"/>
+  <use href="#v-leaf" transform="translate(14 18) rotate(-20)"/>
+  <use href="#v-leaf" transform="translate(56 22) rotate(30)"/>
+  <use href="#v-bloom" transform="translate(26 26) scale(.8)"/>
+  <use href="#v-bloom" transform="translate(86 20) scale(.7)"/>
+</svg>{{end}}
+
+{{/* A corner cluster for cards: rose with leaves, drawn into the top-right corner. */}}
+{{define "corner"}}<svg class="corner" viewBox="0 0 70 60" aria-hidden="true" focusable="false">
+  <path class="v-stem" fill="none" d="M70 4C52 8 44 20 30 24S8 30 2 44"/>
+  <path class="v-stem thin" fill="none" d="M44 18c2-8 8-12 14-12M30 24c4 6 4 12 0 18"/>
+  <use href="#v-rose" transform="translate(30 24) scale(1.1)"/>
+  <use href="#v-bud" transform="translate(58 6) rotate(80)"/>
+  <use href="#v-leaf" transform="translate(48 14) rotate(-30)"/>
+  <use href="#v-leaf" transform="translate(14 34) rotate(40)"/>
+  <use href="#v-leaf" transform="translate(30 42) rotate(110)"/>
+  <use href="#v-bloom" transform="translate(8 50) scale(.8)"/>
+  <use href="#v-bloom" transform="translate(62 20) scale(.7)"/>
+</svg>{{end}}
+
+{{/* A thin envelope doodle. Pass a class to place/tilt it. */}}
+{{define "envelope"}}<svg class="env-doodle {{.}}" viewBox="-2 -2 28 20" aria-hidden="true" focusable="false"><use href="#v-env"/></svg>{{end}}

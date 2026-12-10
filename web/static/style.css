@@ -440,3 +440,128 @@ body.w-lock { overflow: hidden; }
 .photo-block { margin: 0 0 40px; }
 .photo-block .polaroid { margin: 12px auto 0; width: 88%; }
 .song { margin-top: 0; }
+
+/* ---------- Admin: add-on toggles (song / photos) ---------- */
+.addon { border-radius: 12px; background: var(--bg); padding: 0 14px; }
+.addon summary {
+  list-style: none; cursor: pointer; min-height: 48px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  font-weight: 600; font-size: .9375rem;
+}
+.addon summary::-webkit-details-marker { display: none; }
+.switch { flex: none; width: 46px; height: 28px; border-radius: 99px; background: color-mix(in srgb, var(--label) 18%, transparent); position: relative; transition: background .2s ease; }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s ease; }
+.addon[open] .switch { background: var(--accent-fill); }
+.addon[open] .switch::after { transform: translateX(18px); }
+.addon-body { display: grid; gap: 14px; padding: 4px 0 16px; }
+.photo-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 10px; }
+.photo-grid li { display: grid; gap: 4px; }
+.photo-grid img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; }
+
+/* ---------- Photo strip (photobooth style) ---------- */
+.strip {
+  margin: 12px auto 0; width: min(260px, 78%); padding: 14px 14px 0;
+  background: var(--label); border-radius: 4px; transform: rotate(-2deg);
+  display: grid; gap: 10px;
+  box-shadow: 0 2px 4px rgba(0,0,0,.12), 0 18px 40px rgba(0,0,0,.18);
+}
+.strip img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 1px; background: color-mix(in srgb, var(--paper) 12%, transparent); }
+.strip:not(.strip-many) img { aspect-ratio: 4 / 5; }
+.strip figcaption { display: grid; gap: 4px; text-align: center; padding: 8px 4px 16px; color: var(--paper); }
+.strip-note { font: italic 1.0625rem/1.35 var(--font-serif); }
+.strip-mark { font-size: .625rem; letter-spacing: .08em; white-space: nowrap; text-transform: uppercase; opacity: .6; }
+.addon[open] .switch::after { background: var(--accent-on); }
+
+/* ---------- Climbing roses on the letter ---------- */
+.letter { position: relative; overflow: hidden; padding-top: 100px; }
+.letter > p, .letter > figure { position: relative; z-index: 1; }
+.vines { position: absolute; width: 0; height: 0; }
+.vine-top { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); width: min(118%, 520px); height: auto; pointer-events: none; }
+.vine-side { position: absolute; top: 64px; width: 22px; height: 300px; pointer-events: none;
+  -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+.vine-left { left: 4px; }
+.vine-right { right: 4px; }
+:root { --rose: #c98a93; --sage: #93a58c; }
+@media (prefers-color-scheme: dark) { :root { --rose: #d9a2aa; --sage: #8fa58a; } }
+.v-stem { stroke: var(--sage); stroke-width: 1.1; stroke-linecap: round; opacity: .75; }
+.v-stem.thin { stroke-width: .8; }
+.v-petal { stroke: var(--rose); stroke-width: 1.1; }
+.v-leafline { stroke: var(--sage); stroke-width: 1; }
+.v-tiny circle { stroke: var(--rose); stroke-width: .8; opacity: .85; }
+.v-tiny .v-dot { fill: var(--rose); stroke: none; }
+.vine-top, .vine-side { animation: vine-in 1.6s var(--ease, ease) both; }
+@keyframes vine-in { from { opacity: 0; transform: translateY(-4px); } }
+.vine-top { animation-name: vine-in-top; }
+@keyframes vine-in-top { from { opacity: 0; transform: translate(-50%, -4px); } }
+@media (prefers-reduced-motion: reduce) { .vine-top, .vine-side { animation: none; } }
+
+/* ---------- Rose accents on every section ---------- */
+.sprig { display: inline-block; width: 64px; height: auto; vertical-align: middle; margin-left: 8px; }
+.with-sprig { display: flex; align-items: center; gap: 4px; }
+.corner { position: absolute; top: -2px; right: -2px; width: 78px; height: auto; pointer-events: none; z-index: 2; }
+.song-card, .photo-block { position: relative; }
+.strip-wrap { position: relative; width: min(260px, 78%); margin: 12px auto 0; }
+.strip-wrap .strip { width: 100%; margin: 0; }
+.strip-wrap .sprig { position: absolute; top: -14px; left: -22px; width: 96px; margin: 0; transform: rotate(-18deg); z-index: 2; }
+.home-garland { display: block; width: min(240px, 70%); margin: 0 auto 10px; }
+.home-garland .sprig { width: 100%; margin: 0; }
+.home .corner { position: fixed; top: max(6px, env(safe-area-inset-top)); right: 6px; width: 96px; opacity: .9; }
+.home .corner-l .corner { left: 6px; right: auto; transform: scaleX(-1); }
+.reply-sprig { display: block; width: 120px; margin: 28px auto 4px; }
+.reply-sprig .sprig { width: 100%; margin: 0; }
+
+/* ---------- Write back: paper-plane toggle ---------- */
+.reply-toggle { margin: 8px 0 0; }
+.reply-toggle summary { list-style: none; }
+.reply-toggle summary::-webkit-details-marker { display: none; }
+.reply-btn {
+  display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0 auto;
+  width: fit-content; min-height: 48px; padding: 0 22px; border-radius: 99px; cursor: pointer;
+  border: .5px solid var(--separator); background: var(--bg-cell); color: var(--label);
+  font: 400 1.25rem/1 var(--font-display); letter-spacing: .01em;
+  transition: transform .15s var(--ease, ease), background .2s ease;
+}
+.reply-btn:active { transform: scale(.97); }
+.reply-btn .plane { width: 20px; height: 20px; transition: transform .5s cubic-bezier(.2,.8,.2,1); }
+.reply-btn:hover .plane { transform: translate(2px, -2px) rotate(-6deg); }
+.reply-toggle[open] .reply-btn { opacity: .55; }
+.reply-toggle[open] .reply-btn .plane { transform: translate(6px, -6px) rotate(-12deg); }
+.reply-toggle[open] .reply-form { animation: reply-open .35s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes reply-open { from { opacity: 0; transform: translateY(-6px); } }
+.reply-toggle .reply-form { margin-top: 14px; }
+.btn-send { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.btn-send .plane { width: 18px; height: 18px; }
+.reply .banner { text-align: center; }
+@media (prefers-reduced-motion: reduce) { .reply-btn .plane, .reply-toggle[open] .reply-form { transition: none; animation: none; } }
+
+/* ---------- Song card: compact (cover beside the title) ---------- */
+.song-card { padding: 16px 16px 12px; }
+.song-card .player { grid-template-columns: 72px minmax(0, 1fr); column-gap: 14px; align-items: center; }
+.song-card .cover { grid-column: 1; width: 72px; max-width: none; margin: 0; border-radius: 8px; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+.song-card .cover-blank .cube { width: 26px; height: 26px; border-radius: 7px; }
+.song-card .track { grid-column: 2; padding-right: 48px; }
+.song-card .player-title { font-size: 1.0625rem; }
+.song-card .player-artist { font-size: .875rem; }
+.song-card .scrub, .song-card .times, .song-card .controls, .song-card audio { grid-column: 1 / -1; }
+.song-card .scrub { margin-top: 10px; }
+.song-card .controls { margin: 2px 12px 0; }
+.song-card .ctl { width: 40px; height: 40px; }
+.song-card .ctl svg { width: 22px; height: 22px; }
+.song-card .play { width: 50px; height: 50px; }
+.song-card .play svg { width: 24px; height: 24px; }
+.song-card .song-note { margin-top: 10px; padding-top: 10px; font-size: 1rem; }
+.song-card .corner { width: 64px; }
+
+/* ---------- Thin envelope doodles ---------- */
+.v-envline { stroke: var(--label-2); stroke-width: 1; }
+.v-seal { stroke: var(--rose); stroke-width: 1; fill: none; }
+.env-doodle { display: inline-block; width: 26px; height: auto; vertical-align: middle; opacity: .8; }
+.env-inline { width: 18px; margin-left: 4px; transform: rotate(-6deg) translateY(-2px); }
+.home-hero { position: relative; }
+.env-a, .env-b { position: absolute; width: 30px; animation: env-float 6s ease-in-out infinite; }
+.env-a { top: 150px; right: 6%; transform: rotate(-14deg); }
+.env-b { top: 40px; left: 2%; width: 24px; transform: rotate(10deg); animation-delay: -3s; }
+@keyframes env-float { 50% { translate: 0 -5px; } }
+.reply-sprig { position: relative; }
+.env-fly { position: absolute; top: -18px; right: -6px; width: 22px; transform: rotate(12deg); animation: env-float 5s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .env-a, .env-b, .env-fly { animation: none; } }

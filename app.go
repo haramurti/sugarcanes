@@ -104,14 +104,14 @@ func New() (*fiber.App, error) {
 		apiToken:   os.Getenv("ADMIN_API_TOKEN"),
 		secret:     secret,
 		adminPass:  adminPass,
-		senderName: env("SENDER_NAME", "me"),
+		senderName: env("SENDER_NAME", "N"),
 		secure:     os.Getenv("COOKIE_SECURE") == "true",
 	}
 	app.loadTemplates()
 
 	f := fiber.New(fiber.Config{
 		ErrorHandler: app.errorHandler,
-		BodyLimit:    30 * 1024 * 1024,          // room for a song or photo upload
+		BodyLimit:    120 * 1024 * 1024,         // room for a song plus several photos
 		ProxyHeader:  os.Getenv("PROXY_HEADER"), // e.g. "Fly-Client-IP" or "X-Forwarded-For"
 	})
 	f.Use(recover.New(), logger.New())
@@ -146,9 +146,10 @@ func New() (*fiber.App, error) {
 	f.Post("/unlock", slow, app.unlock)
 	f.Post("/f/:slug/reply", slow, app.reply)
 	f.Post("/f/:slug/lock", app.lock)
-	f.Get("/f/:slug/photo", app.mediaFile("photo"))
 	f.Get("/f/:slug/song", app.mediaFile("song"))
 	f.Get("/f/:slug/cover", app.mediaFile("cover"))
+	f.Get("/f/:slug/photo", app.photoFile)
+	f.Get("/f/:slug/photo/:pid", app.photoFile)
 
 	f.Get("/admin", app.admin)
 	f.Post("/admin/login", slow, app.adminLogin)
@@ -204,7 +205,7 @@ func (a *App) loadTemplates() {
 	}
 	a.tpl = map[string]*template.Template{}
 	for _, name := range []string{"home", "letter", "admin", "edit", "error"} {
-		a.tpl[name] = template.Must(template.New("").Funcs(funcs).ParseFS(webFS, "web/templates/layout.html", "web/templates/"+name+".html"))
+		a.tpl[name] = template.Must(template.New("").Funcs(funcs).ParseFS(webFS, "web/templates/layout.html", "web/templates/flowers.html", "web/templates/"+name+".html"))
 	}
 }
 

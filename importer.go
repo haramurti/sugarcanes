@@ -24,7 +24,9 @@ import (
 //	    letter.txt   the letter (blank line between paragraphs)
 //	    info.txt     code: …, song_title: …, song_artist: …, song_note: …, photo_note: …
 //	    song.mp3     any .mp3 .m4a .aac .ogg .wav (one per folder)
-//	    photo.jpg    any .jpg .jpeg .png .webp .gif (one per folder)
+//	    *.jpg        every other image becomes a frame of the photo strip,
+//	                 in filename order (1.jpg, 2.jpg, …)
+//	    cover.jpg    album cover for the song (optional)
 //
 // The folder name is the friend's name. Folders starting with "_" or "." are
 // skipped. Songs and photos are only uploaded again when the file changed
@@ -126,7 +128,8 @@ func (a *App) importOne(root, dir, name string, ls *looseSong, dryRun, fetch boo
 			return err
 		}
 	}
-	var song, photo, cover string
+	var song, cover string
+	var photos []string
 	for _, f := range files {
 		ext := strings.ToLower(filepath.Ext(f.Name()))
 		switch {
@@ -139,10 +142,7 @@ func (a *App) importOne(root, dir, name string, ls *looseSong, dryRun, fetch boo
 		case photoExts[ext] && isCoverName(f.Name()):
 			cover = filepath.Join(dir, f.Name())
 		case photoExts[ext]:
-			if photo != "" {
-				return fmt.Errorf("more than one photo (%s, %s)", filepath.Base(photo), f.Name())
-			}
-			photo = filepath.Join(dir, f.Name())
+			photos = append(photos, filepath.Join(dir, f.Name()))
 		}
 	}
 
@@ -227,7 +227,19 @@ func (a *App) importOne(root, dir, name string, ls *looseSong, dryRun, fetch boo
 	}
 	marks := readMarks(marksPath)
 	todo := map[string]string{}
-	for kind, path := range map[string]string{"song": song, "cover": cover, "photo": photo} {
+	sort.Strings(photos)
+	// The strip is re-uploaded as a whole when any of its photos changed.
+	var photoSums []string
+	for _, p := range photos {
+		sum, err := fileSum(p)
+		if err != nil {
+			return err
+		}
+		photoSums = append(photoSums, sum)
+	}
+	photoMark := strings.Join(photoSums, ",")
+	syncPhotos := len(photos) > 0 && (existing == nil || marks["photos"] != photoMark || len(existing.Photos) != len(photos))
+	for kind, path := range map[string]string{"song": song, "cover": cover} {
 		if path == "" {
 			continue
 		}
@@ -255,6 +267,9 @@ func (a *App) importOne(root, dir, name string, ls *looseSong, dryRun, fetch boo
 	}
 	if wantFetch {
 		parts = append(parts, "cover from iTunes")
+	}
+	if syncPhotos {
+		parts = append(parts, fmt.Sprintf("%d photo(s)", len(photos)))
 	}
 	extra := ""
 	if len(parts) > 0 {
@@ -310,6 +325,27 @@ func (a *App) importOne(root, dir, name string, ls *looseSong, dryRun, fetch boo
 		sum, _ := fileSum(path)
 		marks[kind] = sum
 	}
+	if syncPhotos {
+		if f, err = a.store.FriendByID(f.ID); err != nil {
+			return err
+		}
+		for _, p := range f.Photos {
+			if err := a.removePhoto(f, p.ID); err != nil {
+				return err
+			}
+		}
+		for _, p := range photos {
+			data, err := os.ReadFile(p)
+			if err == nil {
+				err = a.addPhoto(f, filepath.Base(p), data)
+			}
+			if err != nil {
+				return fmt.Errorf("photo %s: %w", filepath.Base(p), err)
+			}
+		}
+		marks["photos"] = photoMark
+	}
+	delete(marks, "photo")
 	writeMarks(marksPath, marks)
 	log("  ✓ %s %s → /f/%s%s", verb+"d", name, f.Slug, extra)
 	return nil

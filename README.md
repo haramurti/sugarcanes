@@ -37,7 +37,7 @@ letters/
     letter.txt              the letter, empty line between paragraphs
     info.txt                code: kopi-susu   (+ optional song_title, song_artist, song_note, photo_note)
     Artist - Title.mp3      one song; "Artist - Title" fills in title + artist
-    us.jpg                  one memory photo
+    1.jpg, 2.jpg, …         photos for the photo strip (any names, filename order)
     cover.jpg               album cover (optional: found on iTunes if missing)
 ```
 
@@ -116,6 +116,6 @@ The app no longer stores anything on its own disk, so any Docker host works (Fly
 fly launch --no-deploy
 fly secrets set DATABASE_URL=... SUPABASE_URL=... SUPABASE_SERVICE_KEY=... \
   ADMIN_PASSWORD=... ADMIN_API_TOKEN=$(openssl rand -hex 32) SESSION_SECRET=$(openssl rand -hex 32) \
-  SENDER_NAME=Neval PROXY_HEADER=Fly-Client-IP
+  SENDER_NAME=N PROXY_HEADER=Fly-Client-IP
 fly deploy
 ```

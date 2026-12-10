@@ -25,14 +25,21 @@ type Friend struct {
 	SongTitle  string     `json:"song_title"`
 	SongArtist string     `json:"song_artist"`
 	SongNote   string     `json:"song_note"`
-	PhotoPath  string     `json:"photo_path"`
 	PhotoNote  string     `json:"photo_note"`
 	CoverPath  string     `json:"cover_path"`
+	Photos     []Photo    `json:"photos"`
 	hash       string
 }
 
-// MediaKinds are the files a letter can have: the song, its album cover, and a memory photo.
-var MediaKinds = []string{"song", "cover", "photo"}
+// Photo is one frame of the letter's photo strip.
+type Photo struct {
+	ID   int64  `json:"id"`
+	Path string `json:"path"`
+}
+
+// MediaKinds are the single files a letter can have: the song and its album
+// cover. Photos are a list (see Photo).
+var MediaKinds = []string{"song", "cover"}
 
 // MediaPath returns the storage path of the letter's song, cover or photo.
 func (f *Friend) MediaPath(kind string) string {
@@ -41,8 +48,6 @@ func (f *Friend) MediaPath(kind string) string {
 		return f.SongPath
 	case "cover":
 		return f.CoverPath
-	case "photo":
-		return f.PhotoPath
 	}
 	return ""
 }
@@ -97,7 +102,17 @@ CREATE TABLE IF NOT EXISTS replies (
   body TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-CREATE INDEX IF NOT EXISTS replies_friend_idx ON replies(friend_id);`)
+CREATE INDEX IF NOT EXISTS replies_friend_idx ON replies(friend_id);
+CREATE TABLE IF NOT EXISTS photos (
+  id BIGSERIAL PRIMARY KEY,
+  friend_id BIGINT NOT NULL REFERENCES friends(id) ON DELETE CASCADE,
+  path TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS photos_friend_idx ON photos(friend_id);
+-- move single photos from before the photo strip into the photos table
+INSERT INTO photos (friend_id, path) SELECT id, photo_path FROM friends WHERE photo_path <> '';
+UPDATE friends SET photo_path = '' WHERE photo_path <> '';`)
 	return &Store{db}, err
 }
 
@@ -113,13 +128,13 @@ func slugify(s string) string {
 
 const friendCols = `f.id, f.slug, f.name, f.hint, f.letter, f.created_at, f.opened_at, f.password_hash,
   (SELECT COUNT(*) FROM replies r WHERE r.friend_id = f.id),
-  f.song_path, f.song_title, f.song_artist, f.song_note, f.photo_path, f.photo_note, f.cover_path`
+  f.song_path, f.song_title, f.song_artist, f.song_note, f.photo_note, f.cover_path`
 
 func scanFriend(row interface{ Scan(...any) error }) (*Friend, error) {
 	f := &Friend{}
 	var opened sql.NullTime
 	err := row.Scan(&f.ID, &f.Slug, &f.Name, &f.Hint, &f.Letter, &f.CreatedAt, &opened, &f.hash, &f.ReplyCount,
-		&f.SongPath, &f.SongTitle, &f.SongArtist, &f.SongNote, &f.PhotoPath, &f.PhotoNote, &f.CoverPath)
+		&f.SongPath, &f.SongTitle, &f.SongArtist, &f.SongNote, &f.PhotoNote, &f.CoverPath)
 	if opened.Valid {
 		f.OpenedAt = &opened.Time
 	}
@@ -140,15 +155,61 @@ func (s *Store) Friends() ([]*Friend, error) {
 		}
 		out = append(out, f)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	for _, f := range out {
+		if err := s.loadPhotos(f); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+func (s *Store) loadPhotos(f *Friend) error {
+	rows, err := s.db.Query(`SELECT id, path FROM photos WHERE friend_id = $1 ORDER BY id`, f.ID)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	f.Photos = []Photo{}
+	for rows.Next() {
+		var p Photo
+		if err := rows.Scan(&p.ID, &p.Path); err != nil {
+			return err
+		}
+		f.Photos = append(f.Photos, p)
+	}
+	return rows.Err()
+}
+
+func (s *Store) withPhotos(f *Friend, err error) (*Friend, error) {
+	if err != nil {
+		return f, err
+	}
+	return f, s.loadPhotos(f)
+}
+
+// AddPhoto appends a photo to the letter's strip.
+func (s *Store) AddPhoto(friendID int64, path string) error {
+	_, err := s.db.Exec(`INSERT INTO photos (friend_id, path) VALUES ($1, $2)`, friendID, path)
+	return err
+}
+
+// DeletePhoto removes one photo of a letter and returns its storage path.
+func (s *Store) DeletePhoto(friendID, photoID int64) (string, error) {
+	var path string
+	err := s.db.QueryRow(`DELETE FROM photos WHERE id = $1 AND friend_id = $2 RETURNING path`, photoID, friendID).Scan(&path)
+	return path, err
 }
 
 func (s *Store) FriendBySlug(slug string) (*Friend, error) {
-	return scanFriend(s.db.QueryRow(`SELECT `+friendCols+` FROM friends f WHERE f.slug = $1`, slug))
+	return s.withPhotos(scanFriend(s.db.QueryRow(`SELECT `+friendCols+` FROM friends f WHERE f.slug = $1`, slug)))
 }
 
 func (s *Store) FriendByID(id int64) (*Friend, error) {
-	return scanFriend(s.db.QueryRow(`SELECT `+friendCols+` FROM friends f WHERE f.id = $1`, id))
+	return s.withPhotos(scanFriend(s.db.QueryRow(`SELECT `+friendCols+` FROM friends f WHERE f.id = $1`, id)))
 }
 
 // FriendByPassword finds the letter whose code matches pw (codes are unique).

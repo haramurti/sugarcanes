@@ -1,7 +1,10 @@
 {{define "content"}}
 <div class="home-glow" aria-hidden="true"></div>
 <main class="page home">
+  {{template "corner"}}<span class="corner-l">{{template "corner"}}</span>
   <header class="home-hero">
+    <span class="home-garland">{{template "sprig"}}</span>
+    {{template "envelope" "env-a"}}{{template "envelope" "env-b"}}
     <p class="home-kicker">a few letters from {{sender}}</p>
     <h1 class="home-title">Sugar Cubes</h1>
     <p class="home-lede">If I gave you a code, there’s a letter here with your name on it.</p>
@@ -14,6 +17,6 @@
     <button class="btn btn-primary" type="submit">Open My Letter</button>
   </form>
 
-  <footer class="foot">made slowly, with love — {{sender}}</footer>
+  <footer class="foot">{{template "envelope" "env-inline"}} written slowly — {{sender}}</footer>
 </main>
 {{end}}
