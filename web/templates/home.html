@@ -1,25 +1,26 @@
 {{define "content"}}
-<main class="page">
-  <header class="hero">
-    <div class="cube" aria-hidden="true"></div>
-    <h1 class="large-title">Sugar Cubes</h1>
-    <p class="lede">Little letters for the people I love.<br>Find your name and open it with the password I gave you.</p>
+<div class="home-glow" aria-hidden="true"></div>
+<main class="page home">
+  <header class="home-hero">
+    <p class="home-kicker">a few letters from {{sender}}</p>
+    <h1 class="home-title">Sugar Cubes</h1>
+    <p class="home-lede">Little letters for the people I love. Find your name, and open it with the password I gave you.</p>
   </header>
 
   {{if .Friends}}
   <section aria-labelledby="list-h">
-    <h2 id="list-h" class="section-header">For</h2>
-    <ul class="list">
-      {{range .Friends}}
-      <li>
-        <a class="row" href="/f/{{.Slug}}">
-          <span class="avatar" style="--h: {{hue .Name}}">{{initial .Name}}</span>
-          <span class="row-text">
-            <span class="row-title">{{.Name}}</span>
-            <span class="row-sub">{{if .OpenedAt}}Opened{{else}}Not opened yet{{end}}</span>
+    <h2 id="list-h" class="sr-only">Letters</h2>
+    <ul class="envelopes">
+      {{range $i, $f := .Friends}}
+      <li style="--d: {{$i}}">
+        <a class="envelope{{if not $f.OpenedAt}} sealed{{end}}" href="/f/{{$f.Slug}}">
+          <span class="env-to">for</span>
+          <span class="env-name">{{$f.Name}}</span>
+          <span class="env-foot">
+            <span class="env-status">{{if $f.OpenedAt}}Opened{{else}}Sealed · waiting for you{{end}}</span>
+            <svg class="env-arrow" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h10M11 6l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </span>
-          {{if not .OpenedAt}}<span class="dot" aria-label="New"></span>{{end}}
-          <svg class="chevron" viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          {{if not $f.OpenedAt}}<span class="env-seal" aria-hidden="true"></span>{{end}}
         </a>
       </li>
       {{end}}

@@ -28,7 +28,18 @@ document.querySelectorAll('[data-player]').forEach(function (p) {
   });
   a.addEventListener('play', function () { p.classList.add('playing'); toggle.setAttribute('aria-label', 'Pause'); });
   a.addEventListener('pause', function () { p.classList.remove('playing'); toggle.setAttribute('aria-label', 'Play'); });
-  a.addEventListener('loadedmetadata', function () { dur.textContent = fmt(a.duration); });
+  // Some servers don't report a length up front; nudge the browser to compute it.
+  var probing = false;
+  a.addEventListener('loadedmetadata', function () {
+    if (a.duration === Infinity) { probing = true; a.currentTime = 1e9; }
+    dur.textContent = fmt(a.duration);
+  });
+  a.addEventListener('durationchange', function () {
+    if (isFinite(a.duration)) {
+      dur.textContent = fmt(a.duration);
+      if (probing) { probing = false; a.currentTime = 0; }
+    }
+  });
   a.addEventListener('timeupdate', function () {
     cur.textContent = fmt(a.currentTime);
     if (a.duration && !scrub.matches(':active')) { scrub.value = Math.round(a.currentTime / a.duration * 1000); paint(); }

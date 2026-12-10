@@ -106,10 +106,21 @@ func main() {
 	static, _ := fs.Sub(webFS, "web/static")
 	f.Use("/static", filesystem.New(filesystem.Config{Root: http.FS(static), MaxAge: 3600}))
 
-	slow := limiter.New(limiter.Config{Max: 8, Expiration: time.Minute,
+	// Counted per IP *and* route, so replying doesn't eat into password attempts.
+	slow := limiter.New(limiter.Config{Max: 10, Expiration: time.Minute,
+		KeyGenerator: func(c *fiber.Ctx) string { return c.IP() + " " + c.Route().Path },
 		LimitReached: func(c *fiber.Ctx) error {
 			return fiber.NewError(fiber.StatusTooManyRequests, "Slow down a little. Try again in a minute.")
 		}})
+
+	if store == nil { // preview-only mode: everything except /dev/preview needs a database
+		f.Use(func(c *fiber.Ctx) error {
+			if strings.HasPrefix(c.Path(), "/dev/preview") || strings.HasPrefix(c.Path(), "/static") {
+				return c.Next()
+			}
+			return fiber.NewError(fiber.StatusServiceUnavailable, "No database connected. Set DATABASE_URL, or open /dev/preview.")
+		})
+	}
 
 	f.Get("/", app.home)
 	f.Get("/f/:slug", app.letter)
