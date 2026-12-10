@@ -1,4 +1,4 @@
-package main
+package sugarcubes
 
 import (
 	"crypto/hmac"
@@ -6,6 +6,8 @@ import (
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
+	"errors"
+	"fmt"
 	"html/template"
 	"io/fs"
 	"log"
@@ -36,8 +38,14 @@ type App struct {
 	secure     bool
 }
 
-// bootVersion changes on every start so browsers refetch CSS/JS after a deploy.
-var bootVersion = strconv.FormatInt(time.Now().Unix(), 36)
+// bootVersion changes with every deploy so browsers refetch CSS/JS.
+// On Vercel it's the commit; locally it changes on every start.
+var bootVersion = func() string {
+	if sha := os.Getenv("VERCEL_GIT_COMMIT_SHA"); len(sha) >= 8 {
+		return sha[:8]
+	}
+	return strconv.FormatInt(time.Now().Unix(), 36)
+}()
 
 func itoa(i int) string { return strconv.Itoa(i) }
 
@@ -48,8 +56,9 @@ func env(k, def string) string {
 	return def
 }
 
-func main() {
-	loadDotEnv(".env")
+// New builds the whole web app from environment variables. The local server
+// (cmd/server) and the Vercel function (api/index.go) both call it.
+func New() (*fiber.App, error) {
 	preview := os.Getenv("DEV_PREVIEW") != ""
 	dsn := os.Getenv("DATABASE_URL")
 	var store *Store
@@ -57,12 +66,12 @@ func main() {
 	switch {
 	case dsn != "":
 		if store, err = OpenStore(dsn); err != nil {
-			log.Fatal("database: ", err)
+			return nil, fmt.Errorf("database: %w", err)
 		}
 	case preview:
 		log.Println("⚠️  no DATABASE_URL: only /dev/preview works")
 	default:
-		log.Fatal("DATABASE_URL is required (Postgres / Supabase connection string)")
+		return nil, errors.New("DATABASE_URL is required (Postgres / Supabase connection string)")
 	}
 	media := NewStorage(os.Getenv("SUPABASE_URL"), os.Getenv("SUPABASE_SERVICE_KEY"), env("SUPABASE_BUCKET", "sugarcubes"))
 	if media == nil {
@@ -144,9 +153,7 @@ func main() {
 		app.mountPreview(f, os.Getenv("DEV_PREVIEW"))
 	}
 
-	addr := ":" + env("PORT", "3000")
-	log.Println("sugarcubes listening on", addr)
-	log.Fatal(f.Listen(addr))
+	return f, nil
 }
 
 // ---------- templates ----------
@@ -335,7 +342,7 @@ func (a *App) reply(c *fiber.Ctx) error {
 
 // loadDotEnv reads KEY=VALUE lines from a local .env file. Variables already
 // set in the environment win, so production config is never overridden.
-func loadDotEnv(path string) {
+func LoadDotEnv(path string) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return

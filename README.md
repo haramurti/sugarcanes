@@ -17,11 +17,12 @@ Tables are created automatically the first time the app starts.
 ## 2. Run locally
 
 ```bash
-set -a; source .env; set +a
-go run .
+go run ./cmd/server
 ```
 
-- `http://localhost:3000` — list of friends
+The server reads `.env` by itself. Local and Vercel use the same Supabase, so anything you write or upload locally shows up on the live site right away.
+
+- `http://localhost:3000` — friends type their code here
 - `http://localhost:3000/admin` — Writing Desk: write letters, upload song + photo, read replies
 
 Photos and songs are never public. The app checks the friend unlocked the letter, then hands out a link to the file that expires after 2 hours.
@@ -65,7 +66,26 @@ curl -H "$T" $API/replies
 
 Songs: MP3, M4A, AAC, OGG or WAV, max 25 MB. Photos: JPG, PNG, WebP or GIF, max 15 MB.
 
-## Deploy
+## Deploy to Vercel
+
+The same Fiber app runs as one Vercel function: `api/index.go` wraps it and `vercel.json` sends every URL there.
+
+1. On vercel.com: **Add New → Project**, import this GitHub repo. Framework preset: **Other**. Leave build settings empty.
+2. In **Settings → Environment Variables**, add the values from your `.env`, plus:
+
+   | Name | Value |
+   |---|---|
+   | `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `SUPABASE_BUCKET` | same as `.env` |
+   | `ADMIN_PASSWORD`, `ADMIN_API_TOKEN`, `SESSION_SECRET`, `SENDER_NAME` | same as `.env` |
+   | `COOKIE_SECURE` | `true` |
+   | `PROXY_HEADER` | `X-Forwarded-For` |
+   | `TZ` | `Asia/Jakarta` |
+
+3. Deploy. Every push to `main` redeploys.
+
+**Upload songs and photos from your local server.** Vercel refuses request bodies over 4.5 MB, so big uploads through the live `/admin` fail. Run `go run ./cmd/server`, upload at `localhost:3000/admin`, and the live site has it immediately (same database and bucket).
+
+## Deploy with Docker (Render, Railway, Fly…)
 
 The app no longer stores anything on its own disk, so any Docker host works (Fly.io, Railway, Render, a VPS). No volume needed.
 

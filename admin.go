@@ -1,4 +1,4 @@
-package main
+package sugarcubes
 
 import (
 	"crypto/rand"

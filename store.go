@@ -1,8 +1,9 @@
-package main
+package sugarcubes
 
 import (
 	"database/sql"
 	"errors"
+	"os"
 	"regexp"
 	"strings"
 	"time"
@@ -46,6 +47,12 @@ func OpenStore(dsn string) (*Store, error) {
 	}
 	db.SetMaxOpenConns(10)
 	db.SetConnMaxIdleTime(5 * time.Minute)
+	if os.Getenv("VERCEL") != "" {
+		// Each serverless instance keeps its own pool; stay small so many
+		// instances don't use up Supabase's pooler connections.
+		db.SetMaxOpenConns(2)
+		db.SetConnMaxIdleTime(30 * time.Second)
+	}
 	if err := db.Ping(); err != nil {
 		return nil, err
 	}

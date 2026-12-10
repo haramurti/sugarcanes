@@ -1,4 +1,4 @@
-package main
+package sugarcubes
 
 import (
 	"os"
@@ -32,7 +32,7 @@ func (a *App) mountPreview(f *fiber.App, assets string) {
 			return a.render(c, "home", fiber.Map{"Title": "Sugar Cubes", "Error": c.Query("wrong") == "1"})
 		}
 		return a.render(c, "letter", fiber.Map{"Title": "For " + fr.Name, "Friend": fr, "Media": "/dev/preview",
-			"Sent": c.Query("sent") == "1",
+			"Sent":    c.Query("sent") == "1",
 			"Replies": []Reply{{Body: "Aww, thank you! I love you too.", CreatedAt: time.Now()}}})
 	})
 	f.Get("/dev/preview/home", func(c *fiber.Ctx) error {
