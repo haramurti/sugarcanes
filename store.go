@@ -27,7 +27,24 @@ type Friend struct {
 	SongNote   string     `json:"song_note"`
 	PhotoPath  string     `json:"photo_path"`
 	PhotoNote  string     `json:"photo_note"`
+	CoverPath  string     `json:"cover_path"`
 	hash       string
+}
+
+// MediaKinds are the files a letter can have: the song, its album cover, and a memory photo.
+var MediaKinds = []string{"song", "cover", "photo"}
+
+// MediaPath returns the storage path of the letter's song, cover or photo.
+func (f *Friend) MediaPath(kind string) string {
+	switch kind {
+	case "song":
+		return f.SongPath
+	case "cover":
+		return f.CoverPath
+	case "photo":
+		return f.PhotoPath
+	}
+	return ""
 }
 
 type Reply struct {
@@ -73,6 +90,7 @@ CREATE TABLE IF NOT EXISTS friends (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   opened_at TIMESTAMPTZ
 );
+ALTER TABLE friends ADD COLUMN IF NOT EXISTS cover_path TEXT NOT NULL DEFAULT '';
 CREATE TABLE IF NOT EXISTS replies (
   id BIGSERIAL PRIMARY KEY,
   friend_id BIGINT NOT NULL REFERENCES friends(id) ON DELETE CASCADE,
@@ -95,13 +113,13 @@ func slugify(s string) string {
 
 const friendCols = `f.id, f.slug, f.name, f.hint, f.letter, f.created_at, f.opened_at, f.password_hash,
   (SELECT COUNT(*) FROM replies r WHERE r.friend_id = f.id),
-  f.song_path, f.song_title, f.song_artist, f.song_note, f.photo_path, f.photo_note`
+  f.song_path, f.song_title, f.song_artist, f.song_note, f.photo_path, f.photo_note, f.cover_path`
 
 func scanFriend(row interface{ Scan(...any) error }) (*Friend, error) {
 	f := &Friend{}
 	var opened sql.NullTime
 	err := row.Scan(&f.ID, &f.Slug, &f.Name, &f.Hint, &f.Letter, &f.CreatedAt, &opened, &f.hash, &f.ReplyCount,
-		&f.SongPath, &f.SongTitle, &f.SongArtist, &f.SongNote, &f.PhotoPath, &f.PhotoNote)
+		&f.SongPath, &f.SongTitle, &f.SongArtist, &f.SongNote, &f.PhotoPath, &f.PhotoNote, &f.CoverPath)
 	if opened.Valid {
 		f.OpenedAt = &opened.Time
 	}
@@ -277,9 +295,9 @@ func (s *Store) UpdateFriend(id int64, in FriendInput) error {
 	return err
 }
 
-// SetMedia stores the object-storage path of a letter's song or photo ("" clears it).
+// SetMedia stores the object-storage path of a letter's song, cover or photo ("" clears it).
 func (s *Store) SetMedia(id int64, kind, path string) error {
-	col := map[string]string{"song": "song_path", "photo": "photo_path"}[kind]
+	col := map[string]string{"song": "song_path", "photo": "photo_path", "cover": "cover_path"}[kind]
 	if col == "" {
 		return errors.New("unknown media kind")
 	}

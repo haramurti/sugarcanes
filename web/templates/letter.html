@@ -29,7 +29,7 @@
   <section class="w-slide w-d" data-song-slide data-len="7500">
     <div class="w-glow" aria-hidden="true"></div>
     <p class="w-kicker">your song is</p>
-    <div class="w-disc"><div class="w-disc-art">{{if $f.PhotoPath}}<img src="{{$m}}/photo" alt="">{{end}}</div></div>
+    <div class="w-disc"><div class="w-disc-art">{{if $f.CoverPath}}<img src="{{$m}}/cover" alt="">{{end}}</div></div>
     <h2 class="w-big w-title">{{if $f.SongTitle}}{{$f.SongTitle}}{{else}}our song{{end}}</h2>
     {{if $f.SongArtist}}<p class="w-small">{{$f.SongArtist}}</p>{{end}}
     <div class="w-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
@@ -56,7 +56,7 @@
 
   {{if $f.SongPath}}
   <div class="mini" data-mini>
-    <div class="mini-cover" aria-hidden="true">{{if $f.PhotoPath}}<img src="{{$m}}/photo" alt="">{{else}}<div class="cube"></div>{{end}}</div>
+    <div class="mini-cover" aria-hidden="true">{{if $f.CoverPath}}<img src="{{$m}}/cover" alt="">{{else}}<div class="cube"></div>{{end}}</div>
     <div class="mini-text">
       <p class="mini-title">{{if $f.SongTitle}}{{$f.SongTitle}}{{else}}Our song{{end}}</p>
       <p class="mini-artist">{{if $f.SongArtist}}{{$f.SongArtist}}{{else}}for {{$f.Name}}{{end}}</p>
@@ -73,14 +73,18 @@
     <p class="letter-date">{{date $f.CreatedAt}}</p>
     <p class="letter-greet">Dear {{$f.Name}},</p>
     {{range paras $f.Letter}}<p>{{.}}</p>{{end}}
-    {{if $f.PhotoPath}}
+    <p class="letter-sign">— {{sender}}</p>
+  </article>
+
+  {{if $f.PhotoPath}}
+  <section class="photo-block reveal" aria-labelledby="photo-h">
+    <h2 id="photo-h" class="section-header">Us</h2>
     <figure class="polaroid">
       <img src="{{$m}}/photo" alt="{{if $f.PhotoNote}}{{$f.PhotoNote}}{{else}}Us{{end}}" loading="lazy">
       {{if $f.PhotoNote}}<figcaption>{{$f.PhotoNote}}</figcaption>{{end}}
     </figure>
-    {{end}}
-    <p class="letter-sign">— {{sender}}</p>
-  </article>
+  </section>
+  {{end}}
 
   {{if $f.SongPath}}
   <section class="song reveal" aria-labelledby="song-h">
@@ -88,7 +92,7 @@
     <div class="card song-card">
       <div class="player" data-player>
         <div class="cover" aria-hidden="true">
-          {{if $f.PhotoPath}}<img src="{{$m}}/photo" alt="">{{else}}<div class="cover-blank"><div class="cube"></div></div>{{end}}
+          {{if $f.CoverPath}}<img src="{{$m}}/cover" alt="">{{else}}<div class="cover-blank"><div class="cube"></div></div>{{end}}
         </div>
         <div class="track">
           <div class="track-text">

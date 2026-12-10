@@ -27,6 +27,29 @@ The server reads `.env` by itself. Local and Vercel use the same Supabase, so an
 
 Photos and songs are never public. The app checks the friend unlocked the letter, then hands out a link to the file that expires after 2 hours.
 
+## Add many letters at once
+
+Make one folder per friend inside `letters/` (it's in `.gitignore`, so nothing here goes to GitHub):
+
+```
+letters/
+  Rara/
+    letter.txt              the letter, empty line between paragraphs
+    info.txt                code: kopi-susu   (+ optional song_title, song_artist, song_note, photo_note)
+    Artist - Title.mp3      one song; "Artist - Title" fills in title + artist
+    us.jpg                  one memory photo
+    cover.jpg               album cover (optional: found on iTunes if missing)
+```
+
+```bash
+go run ./cmd/import -n    # preview
+go run ./cmd/import       # create / update everything
+```
+
+**Songs only?** Drop them straight into `letters/` named `Title - Artist - Recipient.mp3`, e.g. `Evaluasi - Hindia - Rara.mp3`. Each goes to that friend's letter (folder or one written in `/admin`), with title and artist filled in. An image with the same name (`Evaluasi - Hindia - Rara.jpg`) becomes its album cover; without one, the cover is looked up on iTunes (`-no-itunes` turns that off).
+
+Run it again after editing: letters are updated, and only songs or photos that changed are uploaded again. `letters/_example` shows the format.
+
 ## 3. Admin API
 
 Every request needs `Authorization: Bearer $ADMIN_API_TOKEN`.

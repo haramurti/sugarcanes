@@ -148,6 +148,7 @@ func New() (*fiber.App, error) {
 	f.Post("/f/:slug/lock", app.lock)
 	f.Get("/f/:slug/photo", app.mediaFile("photo"))
 	f.Get("/f/:slug/song", app.mediaFile("song"))
+	f.Get("/f/:slug/cover", app.mediaFile("cover"))
 
 	f.Get("/admin", app.admin)
 	f.Post("/admin/login", slow, app.adminLogin)

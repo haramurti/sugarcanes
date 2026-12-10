@@ -12,7 +12,7 @@
       <label>New password <span class="opt">(leave blank to keep)</span><input class="field" name="password" autocomplete="new-password"></label>
             <label>Letter<textarea class="field textarea letter-input" name="letter" rows="16">{{.Friend.Letter}}</textarea></label>
       <fieldset class="extras">
-        <legend>Song &amp; photo <span class="opt">(optional)</span></legend>
+        <legend>Song, cover &amp; photo <span class="opt">(optional)</span></legend>
         {{if .NoStorage}}<p class="hint">Uploads are off until Supabase Storage is configured.</p>{{end}}
         {{if .Friend.SongPath}}
         <div class="media-current">
@@ -24,6 +24,13 @@
         <label>Song title<input class="field" name="song_title" value="{{.Friend.SongTitle}}" maxlength="120"></label>
         <label>Artist<input class="field" name="song_artist" value="{{.Friend.SongArtist}}" maxlength="120"></label>
         <label>Why this song<input class="field" name="song_note" value="{{.Friend.SongNote}}" maxlength="200" placeholder="It reminds me of…"></label>
+        {{if .Friend.CoverPath}}
+        <div class="photo-current">
+          <img src="/f/{{.Friend.Slug}}/cover" alt="Current album cover">
+          <label class="check"><input type="checkbox" name="remove_cover" value="1"> Remove this cover</label>
+        </div>
+        {{end}}
+        <label>{{if .Friend.CoverPath}}Replace album cover{{else}}Album cover{{end}}<input class="field file" name="cover" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
         {{if .Friend.PhotoPath}}
         <div class="photo-current">
           <img src="/f/{{.Friend.Slug}}/photo" alt="Current photo">

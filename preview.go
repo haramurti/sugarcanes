@@ -21,6 +21,9 @@ func (a *App) mountPreview(f *fiber.App, assets string) {
 		if c.Query("photo") != "0" {
 			fr.PhotoPath = "x"
 		}
+		if c.Query("cover") != "0" {
+			fr.CoverPath = "x"
+		}
 		if c.Query("song") != "0" {
 			fr.SongPath = "x"
 		}
@@ -38,7 +41,7 @@ func (a *App) mountPreview(f *fiber.App, assets string) {
 	f.Get("/dev/preview/home", func(c *fiber.Ctx) error {
 		return a.render(c, "home", fiber.Map{"Title": "Sugar Cubes", "Error": c.Query("wrong") == "1"})
 	})
-	for _, kind := range []string{"photo", "song"} {
+	for _, kind := range MediaKinds {
 		kind := kind
 		f.Get("/dev/preview/"+kind, func(c *fiber.Ctx) error {
 			for _, ext := range []string{".jpg", ".png", ".mp3", ".wav", ".m4a"} {

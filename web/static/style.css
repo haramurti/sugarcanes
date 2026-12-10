@@ -435,3 +435,8 @@ body.w-lock { overflow: hidden; }
 .mini-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: color-mix(in srgb, var(--label) 10%, transparent); }
 .mini-progress span { display: block; height: 100%; width: 0; background: var(--label); transition: width .25s linear; }
 @media (prefers-reduced-motion: reduce) { .mini { transition: none; } }
+
+/* Photo gets its own block between the letter and the song */
+.photo-block { margin: 0 0 40px; }
+.photo-block .polaroid { margin: 12px auto 0; width: 88%; }
+.song { margin-top: 0; }

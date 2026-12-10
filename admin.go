@@ -18,10 +18,11 @@ import (
 
 var mediaTypes = map[string]map[string]string{
 	"photo": {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"},
+	"cover": {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"},
 	"song":  {"audio/mpeg": ".mp3", "audio/mp4": ".m4a", "audio/x-m4a": ".m4a", "audio/aac": ".aac", "audio/ogg": ".ogg", "audio/wav": ".wav", "audio/x-wav": ".wav", "audio/wave": ".wav"},
 }
 
-var mediaLimits = map[string]int64{"photo": 15 << 20, "song": 25 << 20}
+var mediaLimits = map[string]int64{"photo": 15 << 20, "cover": 15 << 20, "song": 25 << 20}
 
 // sniffType detects the real file type, falling back to the extension for audio Go can't sniff (m4a/aac).
 func sniffType(kind string, head []byte, filename string) string {
@@ -64,12 +65,20 @@ func (a *App) putMedia(f *Friend, kind string, fh *multipart.FileHeader) error {
 	if err != nil {
 		return err
 	}
-	ct := sniffType(kind, data[:min(len(data), 512)], fh.Filename)
+	return a.storeMedia(f, kind, fh.Filename, data)
+}
+
+// storeMedia checks, uploads and attaches a song or photo, then deletes the old file.
+func (a *App) storeMedia(f *Friend, kind, filename string, data []byte) error {
+	if int64(len(data)) > mediaLimits[kind] {
+		return fiber.NewError(fiber.StatusBadRequest, "That "+kind+" file is too big (max "+strconv.FormatInt(mediaLimits[kind]>>20, 10)+" MB).")
+	}
+	ct := sniffType(kind, data[:min(len(data), 512)], filename)
 	if ct == "" {
 		if kind == "song" {
 			return fiber.NewError(fiber.StatusBadRequest, "Use an MP3, M4A, AAC, OGG or WAV file for the song.")
 		}
-		return fiber.NewError(fiber.StatusBadRequest, "Use a JPG, PNG, WebP or GIF photo.")
+		return fiber.NewError(fiber.StatusBadRequest, "Use a JPG, PNG, WebP or GIF image for the "+kind+".")
 	}
 	rnd := make([]byte, 6)
 	rand.Read(rnd)
@@ -81,19 +90,13 @@ func (a *App) putMedia(f *Friend, kind string, fh *multipart.FileHeader) error {
 		a.media.Delete(path)
 		return err
 	}
-	old := f.PhotoPath
-	if kind == "song" {
-		old = f.SongPath
-	}
+	old := f.MediaPath(kind)
 	a.media.Delete(old)
 	return nil
 }
 
 func (a *App) removeMedia(f *Friend, kind string) error {
-	old := f.PhotoPath
-	if kind == "song" {
-		old = f.SongPath
-	}
+	old := f.MediaPath(kind)
 	if old == "" {
 		return nil
 	}
@@ -113,10 +116,7 @@ func (a *App) mediaFile(kind string) fiber.Handler {
 		if err != nil {
 			return err
 		}
-		path := f.PhotoPath
-		if kind == "song" {
-			path = f.SongPath
-		}
+		path := f.MediaPath(kind)
 		if path == "" || a.media == nil || !(a.unlocked(c, f) || a.isAdmin(c)) {
 			return fiber.ErrNotFound
 		}
@@ -157,7 +157,7 @@ func formInput(c *fiber.Ctx) FriendInput {
 
 // applyUploads handles the optional photo/song files and remove checkboxes on a form submit.
 func (a *App) applyUploads(c *fiber.Ctx, f *Friend) error {
-	for _, kind := range []string{"photo", "song"} {
+	for _, kind := range MediaKinds {
 		if fh, err := c.FormFile(kind); err == nil && fh.Size > 0 {
 			if err := a.putMedia(f, kind, fh); err != nil {
 				return err
@@ -259,8 +259,9 @@ func (a *App) adminDelete(c *fiber.Ctx) error {
 		return err
 	}
 	if a.media != nil {
-		a.media.Delete(f.PhotoPath)
-		a.media.Delete(f.SongPath)
+		for _, k := range MediaKinds {
+			a.media.Delete(f.MediaPath(k))
+		}
 	}
 	return c.Redirect("/admin?ok=deleted", fiber.StatusSeeOther)
 }
@@ -371,12 +372,13 @@ func (a *App) mountAPI(r fiber.Router) {
 			return apiErr(c, err)
 		}
 		if a.media != nil {
-			a.media.Delete(f.PhotoPath)
-			a.media.Delete(f.SongPath)
+			for _, k := range MediaKinds {
+				a.media.Delete(f.MediaPath(k))
+			}
 		}
 		return c.SendStatus(fiber.StatusNoContent)
 	})
-	for _, kind := range []string{"photo", "song"} {
+	for _, kind := range MediaKinds {
 		kind := kind
 		r.Put("/friends/:id/"+kind, func(c *fiber.Ctx) error {
 			f, err := a.adminFriend(c)
