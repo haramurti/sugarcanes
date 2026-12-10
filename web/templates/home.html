@@ -1,0 +1,34 @@
+{{define "content"}}
+<main class="page">
+  <header class="hero">
+    <div class="cube" aria-hidden="true"></div>
+    <h1 class="large-title">Sugar Cubes</h1>
+    <p class="lede">Surat-surat kecil buat kalian.<br>Cari namamu, buka pakai password yang kukasih.</p>
+  </header>
+
+  {{if .Friends}}
+  <section aria-labelledby="list-h">
+    <h2 id="list-h" class="section-header">Untuk</h2>
+    <ul class="list">
+      {{range .Friends}}
+      <li>
+        <a class="row" href="/f/{{.Slug}}">
+          <span class="avatar" style="--h: {{hue .Name}}">{{initial .Name}}</span>
+          <span class="row-text">
+            <span class="row-title">{{.Name}}</span>
+            <span class="row-sub">{{if .OpenedAt.Valid}}Sudah dibuka{{else}}Belum dibuka{{end}}</span>
+          </span>
+          {{if not .OpenedAt.Valid}}<span class="dot" aria-label="Baru"></span>{{end}}
+          <svg class="chevron" viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
+      </li>
+      {{end}}
+    </ul>
+  </section>
+  {{else}}
+  <p class="empty">Belum ada surat di sini. Nanti, ya.</p>
+  {{end}}
+
+  <footer class="foot">dibuat pelan-pelan, dengan sayang — {{sender}}</footer>
+</main>
+{{end}}
