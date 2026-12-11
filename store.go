@@ -254,7 +254,13 @@ func (s *Store) matchPassword(pw string, except int64) (int64, error) {
 	if pw == "" {
 		return 0, nil
 	}
-	rows, err := s.db.Query(`SELECT id, password_hash FROM friends WHERE id <> $1`, except)
+	var found int64
+	err := s.db.QueryRow(`SELECT id FROM friends WHERE code = $1 AND id <> $2`, pw, except).Scan(&found)
+	if err == nil || !errors.Is(err, sql.ErrNoRows) {
+		return found, err
+	}
+	// Letters from before codes were kept as text only have a hash.
+	rows, err := s.db.Query(`SELECT id, password_hash FROM friends WHERE password_hash <> '' AND id <> $1`, except)
 	if err != nil {
 		return 0, err
 	}
@@ -276,6 +282,9 @@ func (s *Store) matchPassword(pw string, except int64) (int64, error) {
 var ErrCodeTaken = errors.New("another letter already uses this password, pick a different one")
 
 func (f *Friend) CheckPassword(pw string) bool {
+	if f.Code != "" {
+		return f.Code == pw
+	}
 	return bcrypt.CompareHashAndPassword([]byte(f.hash), []byte(pw)) == nil
 }
 
@@ -293,6 +302,7 @@ type FriendInput struct {
 }
 
 func (s *Store) CreateFriend(in FriendInput) (*Friend, error) {
+	in.trimPassword()
 	if in.Name == nil || strings.TrimSpace(*in.Name) == "" || in.Password == nil || *in.Password == "" {
 		return nil, errors.New("name and password are required")
 	}
@@ -300,10 +310,6 @@ func (s *Store) CreateFriend(in FriendInput) (*Friend, error) {
 		return nil, err
 	} else if id != 0 {
 		return nil, ErrCodeTaken
-	}
-	h, err := bcrypt.GenerateFromPassword([]byte(*in.Password), bcrypt.DefaultCost)
-	if err != nil {
-		return nil, err
 	}
 	base := slugify(*in.Name)
 	slug := base
@@ -318,8 +324,8 @@ func (s *Store) CreateFriend(in FriendInput) (*Friend, error) {
 		slug = base + "-" + itoa(i)
 	}
 	var id int64
-	err = s.db.QueryRow(`INSERT INTO friends (slug, name, password_hash, code) VALUES ($1, $2, $3, $4) RETURNING id`,
-		slug, strings.TrimSpace(*in.Name), string(h), *in.Password).Scan(&id)
+	err := s.db.QueryRow(`INSERT INTO friends (slug, name, password_hash, code) VALUES ($1, $2, '', $3) RETURNING id`,
+		slug, strings.TrimSpace(*in.Name), *in.Password).Scan(&id)
 	if err != nil {
 		return nil, err
 	}
@@ -330,7 +336,16 @@ func (s *Store) CreateFriend(in FriendInput) (*Friend, error) {
 	return s.FriendByID(id)
 }
 
+// trimPassword drops stray spaces, which the code form also ignores.
+func (in *FriendInput) trimPassword() {
+	if in.Password != nil {
+		p := strings.TrimSpace(*in.Password)
+		in.Password = &p
+	}
+}
+
 func (s *Store) UpdateFriend(id int64, in FriendInput) error {
+	in.trimPassword()
 	sets := []string{}
 	args := []any{}
 	add := func(col string, v any) {
@@ -350,11 +365,7 @@ func (s *Store) UpdateFriend(id int64, in FriendInput) error {
 		} else if other != 0 {
 			return ErrCodeTaken
 		}
-		h, err := bcrypt.GenerateFromPassword([]byte(*in.Password), bcrypt.DefaultCost)
-		if err != nil {
-			return err
-		}
-		add("password_hash", string(h))
+		add("password_hash", "")
 		add("code", *in.Password)
 	}
 	if in.Hint != nil {
