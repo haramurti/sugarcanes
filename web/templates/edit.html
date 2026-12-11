@@ -51,8 +51,8 @@
           <label>Caption<input class="field" name="photo_note" value="{{.Friend.PhotoNote}}" maxlength="200"></label>
         </div>
       </details>
-      <details class="addon"{{if .Friend.VibeCards}} open{{end}}>
-        <summary><span>Their vibe</span><span class="switch" aria-hidden="true"></span></summary>
+      <details class="addon" open>
+        <summary><span>Fictional character and weather</span><span class="switch" aria-hidden="true"></span></summary>
         <div class="addon-body">{{template "vibe-fields" .Friend}}</div>
       </details>
       <button class="btn btn-primary" type="submit">Save Changes</button>

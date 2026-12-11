@@ -180,21 +180,25 @@ document.querySelectorAll('[data-player]').forEach(function (p) {
     for (var i = 0; i < px.length; i += 4) {
       var r = px[i] / 255, gr = px[i + 1] / 255, b = px[i + 2] / 255;
       var hi = Math.max(r, gr, b), lo = Math.min(r, gr, b), d = hi - lo;
-      if (d < 0.1) { grey++; continue; }
+      if (d < 0.12) grey++; // nearly colorless, but may still hint at a tone
+      if (d < 0.03) continue;
       var h = hi === r ? (gr - b) / d : hi === gr ? 2 + (b - r) / d : 4 + (r - gr) / d;
       h = (h * 60 + 360) % 360;
       var k = Math.floor(h / 24), bin = hues[k] || (hues[k] = { w: 0, r: 0, g: 0, b: 0 });
       bin.w += d; bin.r += r * d; bin.g += gr * d; bin.b += b * d; // vivid pixels count more
     }
     var top = hues.reduce(function (a, x) { return x && (!a || x.w > a.w) ? x : a; }, null);
-    if (!top || grey > n * n * 0.95) return; // black-and-white cover
-    var rgb = [top.r / top.w, top.g / top.w, top.b / top.w];
-    // Darken until white text reads well on it.
-    var lin = rgb.map(function (v) { return Math.pow(v, 2.2); });
-    var lum = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
-    var f = lum > 0.13 ? Math.pow(0.13 / lum, 1 / 2.2) : 1;
+    var rgb = top ? [top.r / top.w, top.g / top.w, top.b / top.w] : [0.5, 0.48, 0.5];
+    // Make the color clear enough to notice; black-and-white covers stay muted.
+    var want = !top ? 0 : grey > n * n * 0.85 ? 0.35 : 0.65;
+    var max = Math.max.apply(null, rgb), min = Math.min.apply(null, rgb), sat = (max - min) / max;
+    if (sat > 0 && sat < want) rgb = rgb.map(function (v) { return max - (max - v) * want / sat; });
+    // Then set one brightness for every cover: visible on black, with white text readable on it.
+    var lum = rgb.reduce(function (a, v, k) { return a + [0.2126, 0.7152, 0.0722][k] * Math.pow(v, 2.2); }, 0);
+    var f = Math.pow(0.12 / lum, 1 / 2.2);
+    rgb = rgb.map(function (v) { return Math.min(1, v * f); });
     var slide = img.closest('.w-slide');
-    slide.style.setProperty('--tint-song', 'rgb(' + rgb.map(function (v) { return Math.round(v * f * 255); }).join(',') + ')');
+    slide.style.setProperty('--tint-song', 'rgb(' + rgb.map(function (v) { return Math.round(v * 255); }).join(',') + ')');
     slide.classList.add('tinted');
   };
   copy.src = img.getAttribute('src') + '?tint=1';

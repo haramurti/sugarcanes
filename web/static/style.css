@@ -651,3 +651,10 @@ body.w-lock { overflow: hidden; }
 .w-v .w-kicker { text-wrap: balance; max-width: 15em; }
 .w-v .w-cover { aspect-ratio: 4 / 5; width: min(62vw, 280px, 38vh); }
 .w-v .w-title { font-size: clamp(2.2rem, 9.5vw, 3.75rem); }
+/* No album cover: match the blush placeholder. */
+.w-d:has(.cover-blank) .w-glow { background: linear-gradient(180deg, #8a4f5c 18%, #3f242a 58%, #000 88%); }
+.w-d:has(.cover-blank) { --mute-d: rgba(255,255,255,.82); --label-2: rgba(255,255,255,.7); }
+/* Character and weather without a picture: a fixed color until one is uploaded. */
+.w-v:not(.tinted) { --mute-d: rgba(255,255,255,.82); }
+.w-v-character:not(.tinted) .w-glow { background: linear-gradient(180deg, #65558a 18%, #2e273f 58%, #000 88%); }
+.w-v-weather:not(.tinted) .w-glow { background: linear-gradient(180deg, #3d6684 18%, #1c2f3c 58%, #000 88%); }
