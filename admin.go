@@ -17,12 +17,14 @@ import (
 // ---------- media (song + photo) ----------
 
 var mediaTypes = map[string]map[string]string{
-	"photo": {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"},
-	"cover": {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"},
-	"song":  {"audio/mpeg": ".mp3", "audio/mp4": ".m4a", "audio/x-m4a": ".m4a", "audio/aac": ".aac", "audio/ogg": ".ogg", "audio/wav": ".wav", "audio/x-wav": ".wav", "audio/wave": ".wav"},
+	"photo":     {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"},
+	"cover":     {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"},
+	"character": {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"},
+	"weather":   {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif"},
+	"song":      {"audio/mpeg": ".mp3", "audio/mp4": ".m4a", "audio/x-m4a": ".m4a", "audio/aac": ".aac", "audio/ogg": ".ogg", "audio/wav": ".wav", "audio/x-wav": ".wav", "audio/wave": ".wav"},
 }
 
-var mediaLimits = map[string]int64{"photo": 15 << 20, "cover": 15 << 20, "song": 25 << 20}
+var mediaLimits = map[string]int64{"photo": 15 << 20, "cover": 15 << 20, "character": 15 << 20, "weather": 15 << 20, "song": 25 << 20}
 
 // sniffType detects the real file type, falling back to the extension for audio Go can't sniff (m4a/aac).
 func sniffType(kind string, head []byte, filename string) string {
@@ -234,6 +236,13 @@ func formInput(c *fiber.Ctx) FriendInput {
 	set(&in.SongArtist, "song_artist")
 	set(&in.SongNote, "song_note")
 	set(&in.PhotoNote, "photo_note")
+	in.Vibes = pickVibes(func(key string) (string, bool) {
+		var v *string
+		if set(&v, "vibe_"+key); v == nil {
+			return "", false
+		}
+		return *v, true
+	})
 	return in
 }
 
@@ -377,6 +386,7 @@ func (a *App) adminDelete(c *fiber.Ctx) error {
 //   DELETE /api/admin/friends/:id/photos/:pid
 //   PUT    /api/admin/friends/:id/cover    upload/replace album cover (multipart field "file")
 //   DELETE /api/admin/friends/:id/cover
+//   PUT/DELETE the same way for /character and /weather pictures
 //   PUT    /api/admin/friends/:id/song     upload/replace song (multipart field "file")
 //   DELETE /api/admin/friends/:id/song
 //   GET    /api/admin/replies              all replies, newest first

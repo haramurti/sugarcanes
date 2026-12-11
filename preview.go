@@ -19,6 +19,15 @@ func (a *App) mountPreview(f *fiber.App, assets string) {
 			Letter:    "Hi you.\n\nI’ve been meaning to write this for a long time. Thank you for every late-night call, every terrible joke, and every time you showed up without me having to ask.\n\nI hope we stay like this for a long, long time.",
 			SongTitle: "Late Drive Home", SongArtist: "Someone", SongNote: "Every time this plays I think of our drive home.",
 			PhotoNote: "that night at the beach"}
+		if c.Query("vibes") != "0" {
+			fr.Vibes = map[string]string{}
+			for _, v := range vibeKinds {
+				fr.Vibes[v.Key] = v.Example
+			}
+			if c.Query("vibes") != "text" {
+				fr.CharacterPath, fr.WeatherPath = "x", "x"
+			}
+		}
 		// ?photos=N shows N frames in the strip (default 3).
 		n, err := strconv.Atoi(c.Query("photos", "3"))
 		if err != nil {
@@ -64,7 +73,13 @@ func (a *App) mountPreview(f *fiber.App, assets string) {
 		kind := kind
 		f.Get("/dev/preview/"+kind, func(c *fiber.Ctx) error {
 			for _, ext := range []string{".jpg", ".png", ".mp3", ".wav", ".m4a"} {
-				p := filepath.Join(assets, kind+ext)
+				name := kind
+				if kind == "character" {
+					name = "photo"
+				} else if kind == "weather" {
+					name = "cover"
+				}
+				p := filepath.Join(assets, name+ext)
 				if fileExists(p) {
 					return c.SendFile(p)
 				}

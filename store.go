@@ -2,6 +2,7 @@ package sugarcubes
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"os"
 	"regexp"
@@ -13,22 +14,26 @@ import (
 )
 
 type Friend struct {
-	ID         int64      `json:"id"`
-	Slug       string     `json:"slug"`
-	Name       string     `json:"name"`
-	Hint       string     `json:"hint"`
-	Letter     string     `json:"letter"`
-	CreatedAt  time.Time  `json:"created_at"`
-	OpenedAt   *time.Time `json:"opened_at"`
-	ReplyCount int        `json:"reply_count"`
-	SongPath   string     `json:"song_path"`
-	SongTitle  string     `json:"song_title"`
-	SongArtist string     `json:"song_artist"`
-	SongNote   string     `json:"song_note"`
-	PhotoNote  string     `json:"photo_note"`
-	CoverPath  string     `json:"cover_path"`
-	Photos     []Photo    `json:"photos"`
-	hash       string
+	ID            int64             `json:"id"`
+	Slug          string            `json:"slug"`
+	Name          string            `json:"name"`
+	Hint          string            `json:"hint"`
+	Letter        string            `json:"letter"`
+	CreatedAt     time.Time         `json:"created_at"`
+	OpenedAt      *time.Time        `json:"opened_at"`
+	ReplyCount    int               `json:"reply_count"`
+	SongPath      string            `json:"song_path"`
+	SongTitle     string            `json:"song_title"`
+	SongArtist    string            `json:"song_artist"`
+	SongNote      string            `json:"song_note"`
+	PhotoNote     string            `json:"photo_note"`
+	CoverPath     string            `json:"cover_path"`
+	CharacterPath string            `json:"character_path"`
+	WeatherPath   string            `json:"weather_path"`
+	Code          string            `json:"code"` // readable copy of the password, for the admin
+	Photos        []Photo           `json:"photos"`
+	Vibes         map[string]string `json:"vibes"` // see vibes.go
+	hash          string
 }
 
 // Photo is one frame of the letter's photo strip.
@@ -37,9 +42,9 @@ type Photo struct {
 	Path string `json:"path"`
 }
 
-// MediaKinds are the single files a letter can have: the song and its album
-// cover. Photos are a list (see Photo).
-var MediaKinds = []string{"song", "cover"}
+// MediaKinds are the single files a letter can have: the song, its album cover,
+// and a picture for each vibe answer. Photos are a list (see Photo).
+var MediaKinds = []string{"song", "cover", "character", "weather"}
 
 // MediaPath returns the storage path of the letter's song, cover or photo.
 func (f *Friend) MediaPath(kind string) string {
@@ -48,6 +53,10 @@ func (f *Friend) MediaPath(kind string) string {
 		return f.SongPath
 	case "cover":
 		return f.CoverPath
+	case "character":
+		return f.CharacterPath
+	case "weather":
+		return f.WeatherPath
 	}
 	return ""
 }
@@ -96,6 +105,11 @@ CREATE TABLE IF NOT EXISTS friends (
   opened_at TIMESTAMPTZ
 );
 ALTER TABLE friends ADD COLUMN IF NOT EXISTS cover_path TEXT NOT NULL DEFAULT '';
+-- the code in plain text, so the admin can look it up
+ALTER TABLE friends ADD COLUMN IF NOT EXISTS code TEXT NOT NULL DEFAULT '';
+ALTER TABLE friends ADD COLUMN IF NOT EXISTS vibes JSONB NOT NULL DEFAULT '{}';
+ALTER TABLE friends ADD COLUMN IF NOT EXISTS character_path TEXT NOT NULL DEFAULT '';
+ALTER TABLE friends ADD COLUMN IF NOT EXISTS weather_path TEXT NOT NULL DEFAULT '';
 CREATE TABLE IF NOT EXISTS replies (
   id BIGSERIAL PRIMARY KEY,
   friend_id BIGINT NOT NULL REFERENCES friends(id) ON DELETE CASCADE,
@@ -128,13 +142,17 @@ func slugify(s string) string {
 
 const friendCols = `f.id, f.slug, f.name, f.hint, f.letter, f.created_at, f.opened_at, f.password_hash,
   (SELECT COUNT(*) FROM replies r WHERE r.friend_id = f.id),
-  f.song_path, f.song_title, f.song_artist, f.song_note, f.photo_note, f.cover_path`
+  f.song_path, f.song_title, f.song_artist, f.song_note, f.photo_note, f.cover_path, f.code, f.vibes, f.character_path, f.weather_path`
 
 func scanFriend(row interface{ Scan(...any) error }) (*Friend, error) {
 	f := &Friend{}
 	var opened sql.NullTime
+	var vibes []byte
 	err := row.Scan(&f.ID, &f.Slug, &f.Name, &f.Hint, &f.Letter, &f.CreatedAt, &opened, &f.hash, &f.ReplyCount,
-		&f.SongPath, &f.SongTitle, &f.SongArtist, &f.SongNote, &f.PhotoNote, &f.CoverPath)
+		&f.SongPath, &f.SongTitle, &f.SongArtist, &f.SongNote, &f.PhotoNote, &f.CoverPath, &f.Code, &vibes, &f.CharacterPath, &f.WeatherPath)
+	if err == nil {
+		err = json.Unmarshal(vibes, &f.Vibes)
+	}
 	if opened.Valid {
 		f.OpenedAt = &opened.Time
 	}
@@ -224,6 +242,13 @@ func (s *Store) FriendByPassword(pw string) (*Friend, error) {
 	return s.FriendByID(id)
 }
 
+// RememberCode fills in the readable code of a letter made before codes were
+// kept, once someone has typed the right one.
+func (s *Store) RememberCode(id int64, code string) error {
+	_, err := s.db.Exec(`UPDATE friends SET code = $1 WHERE id = $2 AND code = ''`, code, id)
+	return err
+}
+
 // matchPassword returns the id of a letter (other than except) whose code is pw, or 0.
 func (s *Store) matchPassword(pw string, except int64) (int64, error) {
 	if pw == "" {
@@ -256,14 +281,15 @@ func (f *Friend) CheckPassword(pw string) bool {
 
 // FriendInput is what the admin can set on a letter. Nil fields are left unchanged on update.
 type FriendInput struct {
-	Name       *string `json:"name"`
-	Hint       *string `json:"hint"`
-	Password   *string `json:"password"`
-	Letter     *string `json:"letter"`
-	SongTitle  *string `json:"song_title"`
-	SongArtist *string `json:"song_artist"`
-	SongNote   *string `json:"song_note"`
-	PhotoNote  *string `json:"photo_note"`
+	Name       *string           `json:"name"`
+	Hint       *string           `json:"hint"`
+	Password   *string           `json:"password"`
+	Letter     *string           `json:"letter"`
+	SongTitle  *string           `json:"song_title"`
+	SongArtist *string           `json:"song_artist"`
+	SongNote   *string           `json:"song_note"`
+	PhotoNote  *string           `json:"photo_note"`
+	Vibes      map[string]string `json:"vibes"` // only the given keys change
 }
 
 func (s *Store) CreateFriend(in FriendInput) (*Friend, error) {
@@ -292,8 +318,8 @@ func (s *Store) CreateFriend(in FriendInput) (*Friend, error) {
 		slug = base + "-" + itoa(i)
 	}
 	var id int64
-	err = s.db.QueryRow(`INSERT INTO friends (slug, name, password_hash) VALUES ($1, $2, $3) RETURNING id`,
-		slug, strings.TrimSpace(*in.Name), string(h)).Scan(&id)
+	err = s.db.QueryRow(`INSERT INTO friends (slug, name, password_hash, code) VALUES ($1, $2, $3, $4) RETURNING id`,
+		slug, strings.TrimSpace(*in.Name), string(h), *in.Password).Scan(&id)
 	if err != nil {
 		return nil, err
 	}
@@ -329,6 +355,7 @@ func (s *Store) UpdateFriend(id int64, in FriendInput) error {
 			return err
 		}
 		add("password_hash", string(h))
+		add("code", *in.Password)
 	}
 	if in.Hint != nil {
 		add("hint", trim(in.Hint))
@@ -348,6 +375,14 @@ func (s *Store) UpdateFriend(id int64, in FriendInput) error {
 	if in.PhotoNote != nil {
 		add("photo_note", trim(in.PhotoNote))
 	}
+	if v := cleanVibes(in.Vibes); len(v) > 0 {
+		b, err := json.Marshal(v)
+		if err != nil {
+			return err
+		}
+		args = append(args, string(b))
+		sets = append(sets, "vibes = vibes || $"+itoa(len(args))+"::jsonb")
+	}
 	if len(sets) == 0 {
 		return nil
 	}
@@ -358,7 +393,7 @@ func (s *Store) UpdateFriend(id int64, in FriendInput) error {
 
 // SetMedia stores the object-storage path of a letter's song, cover or photo ("" clears it).
 func (s *Store) SetMedia(id int64, kind, path string) error {
-	col := map[string]string{"song": "song_path", "photo": "photo_path", "cover": "cover_path"}[kind]
+	col := map[string]string{"song": "song_path", "photo": "photo_path", "cover": "cover_path", "character": "character_path", "weather": "weather_path"}[kind]
 	if col == "" {
 		return errors.New("unknown media kind")
 	}

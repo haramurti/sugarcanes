@@ -7,12 +7,18 @@
 
   <section class="w-slide w-a">
     <div class="w-glow" aria-hidden="true"></div>
+    <span class="w-fl w-bl">{{template "corner"}}</span>
+    <span class="w-fl w-br">{{template "corner"}}</span>
+    <span class="w-env w-env-1">{{template "envelope" ""}}</span>
     <p class="w-kicker">a letter for</p>
     <h2 class="w-huge"><span class="w-word">{{$f.Name}}</span></h2>
   </section>
 
   <section class="w-slide w-b" data-light>
     <div class="w-glow" aria-hidden="true"></div>
+    <span class="w-fl w-tl">{{template "corner"}}</span>
+    <span class="w-fl w-br">{{template "corner"}}</span>
+    <span class="w-env w-env-2">{{template "envelope" ""}}</span>
     <h2 class="w-big"><span class="w-word">I</span> <span class="w-word">wrote</span> <span class="w-word">you</span> <span class="w-word">something.</span></h2>
     <p class="w-small w-late">It’s been a while coming.</p>
   </section>
@@ -20,27 +26,56 @@
   {{if $f.Photos}}
   <section class="w-slide w-c" data-len="5500">
     <div class="w-glow" aria-hidden="true"></div>
+    <span class="w-fl w-bl">{{template "corner"}}</span>
+    <span class="w-fl w-br">{{template "corner"}}</span>
     <p class="w-kicker">remember this?</p>
-    <figure class="w-photo"><img src="{{$m}}/photo" alt="">{{if $f.PhotoNote}}<figcaption>{{$f.PhotoNote}}</figcaption>{{end}}</figure>
+    <figure class="w-photo">{{template "sprig"}}<button class="snap" type="button" data-snap aria-label="Reveal photo"><img src="{{$m}}/photo" alt=""><span class="snap-veil"><span>tap to reveal</span></span></button>{{if $f.PhotoNote}}<figcaption>{{$f.PhotoNote}}</figcaption>{{end}}</figure>
   </section>
   {{end}}
 
   {{if $f.SongPath}}
   <section class="w-slide w-d" data-song-slide data-len="7500">
     <div class="w-glow" aria-hidden="true"></div>
+    <span class="w-fl w-tl">{{template "corner"}}</span>
+    <span class="w-fl w-br">{{template "corner"}}</span>
+    <span class="w-env w-env-3">{{template "envelope" ""}}</span>
     <p class="w-kicker">your song is</p>
-    <div class="w-disc"><div class="w-disc-art">{{if $f.CoverPath}}<img src="{{$m}}/cover" alt="">{{end}}</div></div>
+    <div class="w-cover">{{if $f.CoverPath}}<img src="{{$m}}/cover" alt="" data-tint>{{else}}<div class="cover-blank"><div class="cube"></div></div>{{end}}{{template "sprig"}}</div>
     <h2 class="w-big w-title">{{if $f.SongTitle}}{{$f.SongTitle}}{{else}}our song{{end}}</h2>
     {{if $f.SongArtist}}<p class="w-small">{{$f.SongArtist}}</p>{{end}}
     <div class="w-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
   </section>
   {{end}}
 
+  {{range $f.VibeCards}}
+  <section class="w-slide w-d w-v" data-len="6000">
+    <div class="w-glow" aria-hidden="true"></div>
+    <span class="w-fl w-tl">{{template "corner"}}</span>
+    <span class="w-fl w-br">{{template "corner"}}</span>
+    <p class="w-kicker">{{.Label}}</p>
+    {{if .Picture}}<div class="w-cover"><img src="{{$m}}/{{.Key}}" alt="" data-tint>{{template "sprig"}}</div>{{end}}
+    {{if .Value}}<h2 class="w-big w-title">{{.Value}}</h2>{{end}}
+  </section>
+  {{end}}
+
   <section class="w-slide w-e" data-light>
     <div class="w-glow" aria-hidden="true"></div>
+    <span class="w-fl w-bl">{{template "corner"}}</span>
+    <span class="w-fl w-br">{{template "corner"}}</span>
+    <span class="w-letter">{{template "envelope" ""}}{{template "sprig"}}</span>
     <h2 class="w-big"><span class="w-word">Ready</span> <span class="w-word">when</span> <span class="w-word">you</span> <span class="w-word">are.</span></h2>
-    <button class="w-open" type="button" data-skip>Read the Letter</button>
+    <button class="w-open" type="button" data-unseal>Read the Letter</button>
   </section>
+
+  <div class="w-unseal" aria-hidden="true">
+    <div class="u-env">
+      <svg class="u-back" viewBox="0 0 300 200"><rect x="1" y="1" width="298" height="198" rx="8"/></svg>
+      <svg class="u-flap" viewBox="0 0 300 200"><path d="M7 1h286q5 0 5 5L159 119q-9 7-18 0L2 6q0-5 5-5z"/></svg>
+      <div class="u-letter"><em>Dear {{$f.Name}},</em><i></i><i></i><i></i><i></i></div>
+      <svg class="u-front" viewBox="0 0 300 200"><path d="M1 6 150 112 1 196zM299 6 150 112l149 84z"/><path d="M2 195 139 99q11-8 22 0l137 96q-2 4-7 4H9q-5 0-7-4z"/></svg>
+      <svg class="u-seal" viewBox="-14 -14 28 28"><circle r="13"/><use href="#v-rose"/></svg>
+    </div>
+  </div>
 
   <p class="w-hint" aria-hidden="true">tap to continue</p>
 </div>
@@ -126,7 +161,7 @@
     <div class="strip-wrap">
     {{template "sprig"}}
     <figure class="strip{{if gt (len $f.Photos) 1}} strip-many{{end}}">
-      {{range $f.Photos}}<img src="{{$m}}/photo/{{.ID}}" alt="" loading="lazy">{{end}}
+      {{range $f.Photos}}<button class="snap" type="button" data-snap aria-label="Reveal photo"><img src="{{$m}}/photo/{{.ID}}" alt=""><span class="snap-veil"><span>tap to reveal</span></span></button>{{end}}
       <figcaption>
         {{if $f.PhotoNote}}<span class="strip-note">{{$f.PhotoNote}}</span>{{end}}
         <span class="strip-mark">sugar cubes · {{date $f.CreatedAt}}</span>
@@ -136,9 +171,10 @@
   </section>
   {{end}}
 
-  {{if $f.SongPath}}
+  {{$vibes := $f.VibeCards}}{{if or $f.SongPath $vibes}}
   <section class="song reveal" aria-labelledby="song-h">
-    <h2 id="song-h" class="section-header with-sprig">A song that reminds me of you {{template "sprig"}}</h2>
+    <h2 id="song-h" class="section-header with-sprig">Your vibe in my head {{template "sprig"}}</h2>
+    {{if $f.SongPath}}
     <div class="card song-card">
       {{template "corner"}}
       <div class="player" data-player>
@@ -175,6 +211,16 @@
       </div>
       {{if $f.SongNote}}<p class="song-note">{{$f.SongNote}}</p>{{end}}
     </div>
+    {{end}}
+    {{if $vibes}}
+    <dl class="vibes">
+      {{range $vibes}}<div class="vibe">
+        <dt>{{.Label}}</dt>
+        {{if .Picture}}<dd class="vibe-pic"><img src="{{$m}}/{{.Key}}" alt=""></dd>{{end}}
+        {{if .Value}}<dd>{{.Value}}</dd>{{end}}
+      </div>{{end}}
+    </dl>
+    {{end}}
   </section>
   {{end}}
 

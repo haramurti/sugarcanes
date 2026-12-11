@@ -148,6 +148,8 @@ func New() (*fiber.App, error) {
 	f.Post("/f/:slug/lock", app.lock)
 	f.Get("/f/:slug/song", app.mediaFile("song"))
 	f.Get("/f/:slug/cover", app.mediaFile("cover"))
+	f.Get("/f/:slug/character", app.mediaFile("character"))
+	f.Get("/f/:slug/weather", app.mediaFile("weather"))
 	f.Get("/f/:slug/photo", app.photoFile)
 	f.Get("/f/:slug/photo/:pid", app.photoFile)
 
@@ -195,6 +197,7 @@ func (a *App) loadTemplates() {
 			}
 			return h
 		},
+		"vibeFields": vibeFields,
 		"date": func(t time.Time) string {
 			months := []string{"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"}
 			return months[t.Month()-1] + " " + strconv.Itoa(t.Day()) + ", " + strconv.Itoa(t.Year())
@@ -205,7 +208,7 @@ func (a *App) loadTemplates() {
 	}
 	a.tpl = map[string]*template.Template{}
 	for _, name := range []string{"home", "letter", "admin", "edit", "error"} {
-		a.tpl[name] = template.Must(template.New("").Funcs(funcs).ParseFS(webFS, "web/templates/layout.html", "web/templates/flowers.html", "web/templates/"+name+".html"))
+		a.tpl[name] = template.Must(template.New("").Funcs(funcs).ParseFS(webFS, "web/templates/layout.html", "web/templates/flowers.html", "web/templates/vibes.html", "web/templates/"+name+".html"))
 	}
 }
 
@@ -319,9 +322,15 @@ func (a *App) letter(c *fiber.Ctx) error {
 }
 
 func (a *App) unlock(c *fiber.Ctx) error {
-	f, err := a.store.FriendByPassword(strings.TrimSpace(c.FormValue("password")))
+	code := strings.TrimSpace(c.FormValue("password"))
+	f, err := a.store.FriendByPassword(code)
 	if err != nil {
 		return c.Redirect("/?wrong=1", fiber.StatusSeeOther)
+	}
+	if f.Code == "" {
+		if err := a.store.RememberCode(f.ID, code); err != nil {
+			log.Println("remember code:", err)
+		}
 	}
 	a.store.MarkOpened(f.ID)
 	a.setSession(c, friendCookie(f.ID), strconv.FormatInt(f.ID, 10), 30*24*time.Hour)

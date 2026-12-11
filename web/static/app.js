@@ -76,7 +76,7 @@ document.querySelectorAll('[data-player]').forEach(function (p) {
   var slides = [].slice.call(w.querySelectorAll('.w-slide'));
   var bars = w.querySelector('.w-bars'), hint = w.querySelector('.w-hint');
   var audio = document.querySelector('[data-player] audio');
-  var LEN = 4200, idx = -1, start = 0, held = 0, raf = 0, paused = false;
+  var LEN = 4200, idx = -1, start = 0, held = 0, raf = 0, paused = false, waiting = false, timer = 0;
   slides.forEach(function () { bars.appendChild(document.createElement('span')); });
   var barEls = [].slice.call(bars.children);
 
@@ -86,30 +86,46 @@ document.querySelectorAll('[data-player]').forEach(function (p) {
     slides.forEach(function (s, j) { s.classList.toggle('on', j === i); s.classList.toggle('past', j < i); });
     barEls.forEach(function (b, j) { b.style.setProperty('--fill', j < i ? '100%' : '0%'); });
     idx = i; start = performance.now(); held = 0;
+    waiting = !!slides[i].querySelector('[data-snap]:not(.shown)');
     w.classList.toggle('light', slides[i].hasAttribute('data-light'));
     if (slides[i].hasAttribute('data-song-slide') && audio && audio.paused) {
       var p = audio.play(); if (p && p.catch) p.catch(function () {});
     }
   }
   function tick(now) {
-    if (!paused) {
+    if (!paused && !waiting) {
       var t = Math.min(1, (now - start - held) / (+slides[idx].dataset.len || LEN));
       if (barEls[idx]) barEls[idx].style.setProperty('--fill', (t * 100) + '%');
       if (t >= 1 && !slides[idx].querySelector('.w-open')) show(idx + 1);
     }
     raf = requestAnimationFrame(tick);
   }
+  // A slide with a covered photo waits: the first tap uncovers it, the next one moves on.
+  function next() {
+    var snap = waiting && slides[idx].querySelector('[data-snap]');
+    if (!snap) return show(idx + 1);
+    snap.classList.add('shown'); waiting = false; start = performance.now(); held = 0;
+  }
+  // The envelope opens, the letter slides out and fills the screen, then the page shows.
+  function unseal() {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return close();
+    cancelAnimationFrame(raf);
+    w.classList.add('unsealing');
+    timer = setTimeout(close, 3300);
+  }
   function open() {
+    [].forEach.call(w.querySelectorAll('[data-snap]'), function (s) { s.classList.remove('shown'); });
     document.body.classList.add('w-lock');
-    w.classList.remove('closing'); w.classList.add('open');
+    clearTimeout(timer); w.classList.remove('closing', 'unsealing'); w.classList.add('open');
     show(0); cancelAnimationFrame(raf); raf = requestAnimationFrame(tick);
     w.querySelector('.w-skip').focus({ preventScroll: true });
   }
   function close() {
-    cancelAnimationFrame(raf);
+    if (w.classList.contains('closing')) return;
+    cancelAnimationFrame(raf); clearTimeout(timer);
     w.classList.add('closing');
-    setTimeout(function () { w.classList.remove('open', 'closing'); document.body.classList.remove('w-lock'); }, 550);
-    window.scrollTo(0, 0);
+    timer = setTimeout(function () { w.classList.remove('open', 'closing', 'unsealing'); document.body.classList.remove('w-lock'); }, 550);
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
   var pauseAt = 0;
@@ -117,17 +133,69 @@ document.querySelectorAll('[data-player]').forEach(function (p) {
   w.addEventListener('pointerup', function () { if (paused) { held += performance.now() - pauseAt; paused = false; } });
   w.addEventListener('click', function (e) {
     if (e.target.closest('[data-skip]')) { e.stopPropagation(); return close(); }
+    if (w.classList.contains('unsealing')) return close();
+    if (e.target.closest('[data-unseal]')) return unseal();
     hint.classList.add('gone');
     var x = e.clientX / window.innerWidth;
     // first tap anywhere counts as a gesture, so the song can start on its slide
-    if (x < 0.3) show(idx - 1); else show(idx + 1);
+    if (e.detail && x < 0.3 && !(waiting && e.target.closest('[data-snap]'))) show(idx - 1); else next();
   });
   document.addEventListener('keydown', function (e) {
-    if (!w.classList.contains('open')) return;
+    if (!w.classList.contains('open') || w.classList.contains('closing')) return;
     if (e.key === 'Escape') close();
-    else if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); show(idx + 1); }
+    else if (w.classList.contains('unsealing')) return;
+    else if (e.key === ' ' && e.target.closest('[data-unseal], .w-skip')) return;
+    else if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); next(); }
     else if (e.key === 'ArrowLeft') show(idx - 1);
   });
   if (replay) replay.addEventListener('click', open);
   open();
 })();
+
+// Photo strip: each frame stays blank until it is tapped.
+[].forEach.call(document.querySelectorAll('.strip [data-snap]'), function (b) {
+  b.addEventListener('click', function () { b.classList.add('shown'); b.setAttribute('aria-label', 'Photo'); });
+});
+
+// Opening "Write back" glides the form into view.
+(function () {
+  var d = document.querySelector('.reply-toggle');
+  if (d) d.addEventListener('toggle', function () {
+    if (d.open) d.scrollIntoView({ block: 'center' }); // smooth via CSS
+  });
+})();
+
+// Tint the song, character and weather slides with the main color of their picture.
+[].forEach.call(document.querySelectorAll('[data-tint]'), function (img) {
+  // Loaded separately with CORS so the pixels are readable; if that fails the slide stays dark.
+  var copy = new Image();
+  copy.crossOrigin = 'anonymous';
+  copy.onload = function () {
+    var n = 32, c = document.createElement('canvas'), px;
+    c.width = c.height = n;
+    var g = c.getContext('2d');
+    g.drawImage(copy, 0, 0, n, n);
+    try { px = g.getImageData(0, 0, n, n).data; } catch (e) { return; }
+    var hues = [], grey = 0;
+    for (var i = 0; i < px.length; i += 4) {
+      var r = px[i] / 255, gr = px[i + 1] / 255, b = px[i + 2] / 255;
+      var hi = Math.max(r, gr, b), lo = Math.min(r, gr, b), d = hi - lo;
+      if (d < 0.1) { grey++; continue; }
+      var h = hi === r ? (gr - b) / d : hi === gr ? 2 + (b - r) / d : 4 + (r - gr) / d;
+      h = (h * 60 + 360) % 360;
+      var k = Math.floor(h / 24), bin = hues[k] || (hues[k] = { w: 0, r: 0, g: 0, b: 0 });
+      bin.w += d; bin.r += r * d; bin.g += gr * d; bin.b += b * d; // vivid pixels count more
+    }
+    var top = hues.reduce(function (a, x) { return x && (!a || x.w > a.w) ? x : a; }, null);
+    if (!top || grey > n * n * 0.95) return; // black-and-white cover
+    var rgb = [top.r / top.w, top.g / top.w, top.b / top.w];
+    // Darken until white text reads well on it.
+    var lin = rgb.map(function (v) { return Math.pow(v, 2.2); });
+    var lum = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+    var f = lum > 0.13 ? Math.pow(0.13 / lum, 1 / 2.2) : 1;
+    var slide = img.closest('.w-slide');
+    slide.style.setProperty('--tint-song', 'rgb(' + rgb.map(function (v) { return Math.round(v * f * 255); }).join(',') + ')');
+    slide.classList.add('tinted');
+  };
+  copy.src = img.getAttribute('src') + '?tint=1';
+});

@@ -318,13 +318,10 @@ body.w-lock { overflow: hidden; }
 .w-photo figcaption { font-size: 1rem; color: var(--mute-d); margin-top: 16px; }
 
 /* Song */
-.w-disc { position: relative; z-index: 1; width: min(58vw, 260px); aspect-ratio: 1; border-radius: 50%; margin: 22px 0 30px;
-  background: repeating-radial-gradient(circle, #0c0c0c 0 1.5px, #161616 1.5px 3px);
-  box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 30px 60px rgba(0,0,0,.6); display: grid; place-items: center; opacity: 0; }
-.on .w-disc { animation: w-photo 1.2s var(--ease) .15s both, w-spin 8s linear 1.2s infinite; }
-@keyframes w-spin { to { transform: rotate(360deg); } }
-.w-disc-art { width: 40%; aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: linear-gradient(135deg, #3a3a3c, #8e8e93); box-shadow: 0 0 0 5px #000; }
-.w-disc-art img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(1); }
+.w-cover { position: relative; z-index: 1; width: min(62vw, 280px); aspect-ratio: 1; margin: 22px 0 30px; opacity: 0; }
+.w-cover img, .w-cover .cover-blank { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 14px; box-shadow: 0 0 0 1px rgba(255,255,255,.08), 0 30px 60px rgba(0,0,0,.6); }
+.w-cover .cover-blank { display: grid; }
+.on .w-cover { animation: w-photo 1.2s var(--ease) .15s both; }
 .w-title { font-size: clamp(2rem, 8.5vw, 3.5rem); }
 .on .w-title { animation: w-rise 1s var(--ease) .5s both; }
 .on .w-d .w-small { animation-delay: .7s; }
@@ -345,7 +342,7 @@ body.w-lock { overflow: hidden; }
 .w-skip:focus-visible, .w-open:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .w-word, .w-late, .w-kicker, .w-title, .w-open, .w-small, .w-photo, .w-disc { opacity: 1 !important; }
+  .w-word, .w-late, .w-kicker, .w-title, .w-open, .w-small, .w-photo, .w-cover { opacity: 1 !important; }
   .w-photo img { filter: none; }
 }
 
@@ -412,7 +409,6 @@ body.w-lock { overflow: hidden; }
   display: flex; align-items: center; gap: 12px;
   margin: 0 0 16px; padding: 8px 8px 8px 8px; border-radius: 16px;
   background: color-mix(in srgb, var(--paper) 94%, transparent);
-  -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
   box-shadow: 0 1px 0 rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.08);
   overflow: hidden;
   transition: opacity .35s ease, transform .35s cubic-bezier(.2,.8,.2,1);
@@ -565,3 +561,93 @@ body.w-lock { overflow: hidden; }
 .reply-sprig { position: relative; }
 .env-fly { position: absolute; top: -18px; right: -6px; width: 22px; transform: rotate(12deg); animation: env-float 5s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .env-a, .env-b, .env-fly { animation: none; } }
+
+/* ---------- Roses and envelopes on the intro slides ---------- */
+/* Slides are black or white whatever the system theme, so colors are set per slide. */
+.w-slide { --rose: #d9a2aa; --sage: #8fa58a; --label-2: #a1a1a6; }
+.w-slide[data-light] { --rose: #c98a93; --sage: #93a58c; --label-2: #6e6e73; }
+.w-fl, .w-env { position: absolute; z-index: 0; pointer-events: none; opacity: 0; }
+.w-fl { width: min(38vw, 190px); }
+.w-fl .corner { position: static; display: block; width: 100%; }
+.w-tl { top: 44px; left: -4px; transform: scaleX(-1); }
+.w-bl { bottom: -4px; left: -4px; transform: scale(-1); }
+.w-br { bottom: -4px; right: -4px; transform: scaleY(-1); }
+.on .w-fl { animation: w-bloom 1.8s var(--ease) .3s both; }
+.on .w-env { animation: w-bloom 1.2s var(--ease) .9s both; }
+@keyframes w-bloom { from { opacity: 0; } to { opacity: .9; } }
+.w-env .env-doodle { display: block; width: 44px; }
+.on .w-env .env-doodle { animation: env-float 6s ease-in-out infinite; }
+.w-env-1 { top: 20%; right: 14%; rotate: 12deg; }
+.w-env-2 { top: 24%; right: 16%; rotate: -10deg; }
+.w-env-3 { top: 14%; right: 12%; rotate: 10deg; }
+.w-photo .sprig, .w-cover .sprig { position: absolute; z-index: 2; width: 46%; margin: 0; }
+.w-photo .sprig { top: -18px; left: -22px; transform: rotate(-16deg); }
+.w-cover .sprig { bottom: -14px; right: -24px; transform: rotate(-10deg); }
+.w-letter { position: relative; z-index: 1; width: 112px; margin-bottom: 30px; opacity: 0; }
+.w-letter .env-doodle { display: block; width: 100%; opacity: 1; }
+.w-letter .sprig { position: absolute; left: 10%; bottom: -14px; width: 92%; margin: 0; }
+.on .w-letter { animation: w-rise 1s var(--ease) .1s both; }
+@media (prefers-reduced-motion: reduce) {
+  .w-fl, .w-env, .w-letter { opacity: 1 !important; }
+  .on .w-env .env-doodle { animation: none; }
+}
+
+/* ---------- Photos stay covered until tapped ---------- */
+.snap { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; overflow: hidden; border-radius: 1px; -webkit-tap-highlight-color: transparent; }
+.w-photo .snap { border-radius: 18px; }
+.snap-veil { display: none; position: absolute; inset: 0; place-items: center; background: #e4dfd8; color: #6b625a; font: italic 1rem/1 var(--font-serif); transition: opacity 1.1s var(--ease); }
+.snap-veil span { padding: 9px 14px; border: .5px solid currentColor; border-radius: 99px; }
+.w-photo .snap-veil { background: #1c1c1e; color: #c7c7cc; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); border-radius: inherit; }
+@media (scripting: enabled) {
+  .snap-veil { display: grid; }
+  /* The veil hides the photo, so blur only while revealing: a resting blur slows scrolling. */
+  .w-photo .snap img { filter: none; transition: none; }
+  .snap.shown img { animation: snap-in 1.8s var(--ease) both; }
+  .snap.shown .snap-veil { opacity: 0; pointer-events: none; }
+}
+.strip .snap.shown { cursor: default; }
+.snap:focus-visible { outline: 3px solid var(--rose); outline-offset: 2px; }
+
+/* ---------- Opening the envelope ---------- */
+.w-unseal { position: absolute; inset: 0; z-index: 10; display: none; place-items: center; background: #fbfbfd; overflow: hidden; --rose: #c98a93; }
+.unsealing .w-unseal { display: grid; animation: w-in .4s ease both; }
+.u-env { position: relative; width: min(78vw, 340px); aspect-ratio: 3 / 2; perspective: 900px; animation: u-env .7s var(--ease) both; }
+.u-env svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; stroke: #b9ada1; stroke-width: 1; stroke-linejoin: round; }
+.u-back { fill: #e6ddd2; z-index: 0; }
+.u-front { fill: #f5efe7; z-index: 3; }
+.u-flap { fill: #efe7dc; z-index: 4; transform-origin: 50% 1%; animation: u-flap .8s cubic-bezier(.5,0,.3,1) .95s both; }
+.u-env .u-seal { z-index: 5; inset: auto; left: 50%; top: 59%; width: 46px; height: 46px; margin: -23px 0 0 -23px; fill: #fbf3f1; stroke: var(--rose); animation: u-seal .45s ease .65s both; }
+.u-letter { position: absolute; z-index: 2; left: 6%; right: 6%; top: 6%; height: 88%; padding: 7% 8%; box-sizing: border-box; background: #fff; border-radius: 4px; box-shadow: 0 1px 6px rgba(60,45,30,.16); color: #3a332d; text-align: left; animation: u-rise .9s var(--ease) 1.6s both, u-fill .95s cubic-bezier(.6,0,.3,1) 2.45s forwards; }
+.u-letter em { display: block; margin-bottom: 14px; font: italic 1.125rem/1.2 var(--font-serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.u-letter i { display: block; height: 1px; margin-top: 13px; background: #ddd5cb; }
+.u-letter i:last-child { width: 60%; }
+@keyframes u-env { from { opacity: 0; transform: translateY(40px) scale(.94); } }
+@keyframes u-seal { 35% { transform: scale(1.15); } to { transform: scale(.5); opacity: 0; } }
+@keyframes u-flap { from { transform: rotateX(0); z-index: 4; } 50% { z-index: 4; } 51% { z-index: 1; } to { transform: rotateX(180deg); z-index: 1; } }
+@keyframes u-rise { to { transform: translateY(-78%); } }
+@keyframes u-fill { from { transform: translateY(-78%); z-index: 6; } to { transform: translateY(0) scale(7); z-index: 6; } }
+
+/* ---------- Smooth scrolling ---------- */
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+
+/* ---------- Codes shown in the admin ---------- */
+.row-code { display: block; font: 500 .9375rem/1.5 ui-monospace, "SF Mono", Menlo, monospace; color: var(--label); overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+@keyframes snap-in { from { filter: blur(14px) saturate(.2) brightness(1.5); transform: scale(1.08); } to { filter: none; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .snap.shown img { animation: none !important; } }
+
+/* ---------- Song slide tinted by the album cover ---------- */
+.w-d.tinted .w-glow { background: linear-gradient(180deg, var(--tint-song) 18%, color-mix(in srgb, var(--tint-song) 45%, #000) 58%, #000 88%); }
+.w-d.tinted { --mute-d: rgba(255,255,255,.82); --label-2: rgba(255,255,255,.7); }
+
+/* ---------- Your vibe in my head ---------- */
+.vibes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 10px 0 0; }
+.vibe { padding: 14px 16px 16px; border-radius: var(--radius-lg); background: var(--bg-cell); }
+.vibe:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.vibe dt { margin: 0 0 6px; font-size: .8125rem; line-height: 1.3; color: var(--label-2); }
+.vibe dd { margin: 0; font: 400 1.375rem/1.2 var(--font-display); overflow-wrap: anywhere; }
+.vibe-pic { margin: 0 0 12px !important; }
+.vibe-pic img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 12px; }
+.vibe:only-child .vibe-pic img { aspect-ratio: 4 / 3; }
+.w-v .w-kicker { text-wrap: balance; max-width: 15em; }
+.w-v .w-cover { aspect-ratio: 4 / 5; width: min(62vw, 280px, 38vh); }
+.w-v .w-title { font-size: clamp(2.2rem, 9.5vw, 3.75rem); }

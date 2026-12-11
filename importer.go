@@ -22,7 +22,8 @@ import (
 //	letters/
 //	  Rara/
 //	    letter.txt   the letter (blank line between paragraphs)
-//	    info.txt     code: …, song_title: …, song_artist: …, song_note: …, photo_note: …
+//	    info.txt     code: …, song_title: …, song_artist: …, song_note: …, photo_note: …,
+//	                 character: …, weather: … (pictures: character.jpg, weather.jpg)
 //	    song.mp3     any .mp3 .m4a .aac .ogg .wav (one per folder)
 //	    *.jpg        every other image becomes a frame of the photo strip,
 //	                 in filename order (1.jpg, 2.jpg, …)
@@ -128,7 +129,7 @@ func (a *App) importOne(root, dir, name string, ls *looseSong, dryRun, fetch boo
 			return err
 		}
 	}
-	var song, cover string
+	var song, cover, character, weather string
 	var photos []string
 	for _, f := range files {
 		ext := strings.ToLower(filepath.Ext(f.Name()))
@@ -141,6 +142,10 @@ func (a *App) importOne(root, dir, name string, ls *looseSong, dryRun, fetch boo
 			song = filepath.Join(dir, f.Name())
 		case photoExts[ext] && isCoverName(f.Name()):
 			cover = filepath.Join(dir, f.Name())
+		case photoExts[ext] && strings.EqualFold(strings.TrimSuffix(f.Name(), filepath.Ext(f.Name())), "character"):
+			character = filepath.Join(dir, f.Name())
+		case photoExts[ext] && strings.EqualFold(strings.TrimSuffix(f.Name(), filepath.Ext(f.Name())), "weather"):
+			weather = filepath.Join(dir, f.Name())
 		case photoExts[ext]:
 			photos = append(photos, filepath.Join(dir, f.Name()))
 		}
@@ -179,6 +184,7 @@ func (a *App) importOne(root, dir, name string, ls *looseSong, dryRun, fetch boo
 			*dst = &v
 		}
 	}
+	in.Vibes = pickVibes(func(key string) (string, bool) { v, ok := info[key]; return v, ok })
 	if ls != nil && ls.path != "" {
 		if in.SongTitle == nil {
 			in.SongTitle = &ls.title
@@ -239,7 +245,7 @@ func (a *App) importOne(root, dir, name string, ls *looseSong, dryRun, fetch boo
 	}
 	photoMark := strings.Join(photoSums, ",")
 	syncPhotos := len(photos) > 0 && (existing == nil || marks["photos"] != photoMark || len(existing.Photos) != len(photos))
-	for kind, path := range map[string]string{"song": song, "cover": cover} {
+	for kind, path := range map[string]string{"song": song, "cover": cover, "character": character, "weather": weather} {
 		if path == "" {
 			continue
 		}
@@ -288,6 +294,11 @@ func (a *App) importOne(root, dir, name string, ls *looseSong, dryRun, fetch boo
 	} else {
 		in.Name = nil // keep the name as written in the admin
 		if in.Password != nil && existing.CheckPassword(*in.Password) {
+			if existing.Code == "" {
+				if err := a.store.RememberCode(existing.ID, *in.Password); err != nil {
+					return err
+				}
+			}
 			in.Password = nil // same code: skip re-hashing
 		}
 		if err = a.store.UpdateFriend(existing.ID, in); err != nil {

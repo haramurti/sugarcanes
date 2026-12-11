@@ -10,7 +10,7 @@
     <p class="lede">For the letter writer only.</p>
     <form class="lock-form" method="post" action="/admin/login">
       <label class="sr-only" for="pw">Admin password</label>
-      <input class="field{{if .Error}} field-error{{end}}" id="pw" name="password" type="password" placeholder="Password" autocomplete="current-password" required autofocus>
+      <input class="field{{if .Error}} field-error{{end}}" id="pw" name="password" type="text" placeholder="Password" autocomplete="off" autocapitalize="none" spellcheck="false" required autofocus>
       {{if .Error}}<p class="error-text">Wrong password.</p>{{end}}
       <button class="btn btn-primary" type="submit">Sign In</button>
     </form>
@@ -29,7 +29,7 @@
       <h2 id="new-h" class="section-header">New letter</h2>
       <form class="card form" method="post" action="/admin/friends" enctype="multipart/form-data">
         <label>Friend’s name<input class="field" name="name" required maxlength="60"></label>
-        <label>Password<input class="field" name="password" required autocomplete="new-password"></label>
+        <label>Password<input class="field" name="password" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>
                 <label>Letter<textarea class="field textarea letter-input" name="letter" rows="12" placeholder="Separate paragraphs with a blank line."></textarea></label>
         {{if .NoStorage}}<p class="hint">Uploads are off until Supabase Storage is configured.</p>{{end}}
         <details class="addon">
@@ -49,6 +49,10 @@
             <label>Caption<input class="field" name="photo_note" maxlength="200"></label>
           </div>
         </details>
+        <details class="addon">
+          <summary><span>Add their vibe</span><span class="switch" aria-hidden="true"></span></summary>
+          <div class="addon-body">{{template "vibe-fields"}}</div>
+        </details>
         <button class="btn btn-primary" type="submit">Save Letter</button>
       </form>
     </section>
@@ -62,6 +66,7 @@
           <li><a class="row" href="/admin/friends/{{.ID}}">
             <span class="avatar" style="--h: {{hue .Name}}">{{initial .Name}}</span>
             <span class="row-text"><span class="row-title">{{.Name}}</span>
+            <span class="row-code">{{if .Code}}{{.Code}}{{else}}code not saved yet{{end}}</span>
             <span class="row-sub">/f/{{.Slug}} · {{if .OpenedAt}}opened{{else}}not opened{{end}} · {{.ReplyCount}} replies</span></span>
             <svg class="chevron" viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </a></li>

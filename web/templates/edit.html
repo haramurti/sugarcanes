@@ -9,7 +9,7 @@
   <div class="admin-grid">
     <form class="card form" method="post" action="/admin/friends/{{.Friend.ID}}" enctype="multipart/form-data">
       <label>Friend’s name<input class="field" name="name" value="{{.Friend.Name}}" required maxlength="60"></label>
-      <label>New password <span class="opt">(leave blank to keep)</span><input class="field" name="password" autocomplete="new-password"></label>
+      <label>Password{{if not .Friend.Code}} <span class="opt">(the old one wasn’t saved as text; leave blank to keep it)</span>{{end}}<input class="field" name="password" value="{{.Friend.Code}}" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
             <label>Letter<textarea class="field textarea letter-input" name="letter" rows="16">{{.Friend.Letter}}</textarea></label>
       {{if .NoStorage}}<p class="hint">Uploads are off until Supabase Storage is configured.</p>{{end}}
       <details class="addon"{{if or .Friend.SongPath .Friend.SongTitle}} open{{end}}>
@@ -50,6 +50,10 @@
           <label>Add photos <span class="opt">(pick several, max 15 MB each)</span><input class="field file" name="photos" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif"></label>
           <label>Caption<input class="field" name="photo_note" value="{{.Friend.PhotoNote}}" maxlength="200"></label>
         </div>
+      </details>
+      <details class="addon"{{if .Friend.VibeCards}} open{{end}}>
+        <summary><span>Their vibe</span><span class="switch" aria-hidden="true"></span></summary>
+        <div class="addon-body">{{template "vibe-fields" .Friend}}</div>
       </details>
       <button class="btn btn-primary" type="submit">Save Changes</button>
     </form>

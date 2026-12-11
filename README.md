@@ -35,7 +35,7 @@ Make one folder per friend inside `letters/` (it's in `.gitignore`, so nothing h
 letters/
   Rara/
     letter.txt              the letter, empty line between paragraphs
-    info.txt                code: kopi-susu   (+ optional song_title, song_artist, song_note, photo_note)
+    info.txt                code: kopi-susu   (+ optional song_title, song_artist, song_note, photo_note, character, weather; pictures go in character.jpg and weather.jpg)
     Artist - Title.mp3      one song; "Artist - Title" fills in title + artist
     1.jpg, 2.jpg, …         photos for the photo strip (any names, filename order)
     cover.jpg               album cover (optional: found on iTunes if missing)
@@ -67,7 +67,7 @@ Every request needs `Authorization: Bearer $ADMIN_API_TOKEN`.
 | DELETE | `/api/admin/friends/:id/song` | remove song |
 | GET | `/api/admin/replies` | all replies, newest first |
 
-Fields: `name`, `password`, `hint`, `letter`, `song_title`, `song_artist`, `song_note`, `photo_note`.
+Fields: `name`, `password`, `hint`, `letter`, `song_title`, `song_artist`, `song_note`, `photo_note`, `vibes` (an object with `character` and/or `weather`).
 
 ```bash
 API=http://localhost:3000/api/admin; T="Authorization: Bearer $ADMIN_API_TOKEN"

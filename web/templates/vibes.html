@@ -1,0 +1,14 @@
+{{/* Admin fields for the "vibe" answers. Pass the friend, or nothing. */}}
+{{define "vibe-fields"}}{{$f := .}}
+<p class="hint">All optional. Only the ones you fill in show up.</p>
+{{range vibeFields .}}
+<label>{{.Label}}<input class="field" name="vibe_{{.Key}}" value="{{.Value}}" maxlength="120" placeholder="{{.Example}}"></label>
+{{if .Picture}}
+<div class="photo-current">
+  <img src="/f/{{$f.Slug}}/{{.Key}}" alt="Current {{.Key}} picture">
+  <label class="check"><input type="checkbox" name="remove_{{.Key}}" value="1"> Remove this picture</label>
+</div>
+{{end}}
+<label>{{if .Picture}}Replace {{.Key}} picture{{else}}Picture of the {{.Key}}{{end}} <span class="opt">(optional, max 15 MB)</span><input class="field file" name="{{.Key}}" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label>
+{{end}}
+{{end}}
