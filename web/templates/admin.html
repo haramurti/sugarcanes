@@ -24,6 +24,12 @@
   <h1 class="large-title">Writing Desk</h1>
   {{if .Notice}}<p class="banner" role="status">Letter {{.Notice}}.</p>{{end}}
 
+  <form class="card rest-switch" method="post" action="/admin/maintenance">
+    <input type="hidden" name="on" value="{{if .Resting}}0{{else}}1{{end}}">
+    <p>{{if .Resting}}<strong>Maintenance is on.</strong> Friends can’t open their letters.{{else}}<strong>The site is open.</strong> Friends can open their letters.{{end}}</p>
+    <button class="btn {{if .Resting}}btn-primary{{else}}btn-tinted{{end}}" type="submit">{{if .Resting}}Open the Site{{else}}Turn On Maintenance{{end}}</button>
+  </form>
+
   <div class="admin-grid">
     <section aria-labelledby="new-h">
       <h2 id="new-h" class="section-header">New letter</h2>

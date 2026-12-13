@@ -658,3 +658,10 @@ body.w-lock { overflow: hidden; }
 .w-v:not(.tinted) { --mute-d: rgba(255,255,255,.82); }
 .w-v-character:not(.tinted) .w-glow { background: linear-gradient(180deg, #65558a 18%, #2e273f 58%, #000 88%); }
 .w-v-weather:not(.tinted) .w-glow { background: linear-gradient(180deg, #3d6684 18%, #1c2f3c 58%, #000 88%); }
+
+/* ---------- Maintenance ---------- */
+.rest .home-title { font-size: clamp(2.6rem, 12vw, 4.5rem); line-height: 1.02; text-wrap: balance; }
+.rest .home-lede { font-style: italic; }
+.rest-switch { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; margin: 0 0 20px; }
+.rest-switch p { margin: 0; }
+.rest-switch .btn { width: auto; margin: 0; }

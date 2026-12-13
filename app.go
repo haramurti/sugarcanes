@@ -141,6 +141,10 @@ func New() (*fiber.App, error) {
 		})
 	}
 
+	if store != nil {
+		f.Use(app.maintenanceGate)
+	}
+
 	f.Get("/", app.home)
 	f.Get("/f/:slug", app.letter)
 	f.Post("/unlock", slow, app.unlock)
@@ -157,6 +161,7 @@ func New() (*fiber.App, error) {
 	f.Post("/admin/login", slow, app.adminLogin)
 	f.Post("/admin/logout", app.adminLogout)
 	f.Post("/admin/friends", app.requireAdmin, app.adminCreate)
+	f.Post("/admin/maintenance", app.requireAdmin, app.adminMaintenance)
 	f.Get("/admin/friends/:id", app.requireAdmin, app.adminEdit)
 	f.Post("/admin/friends/:id", app.requireAdmin, app.adminUpdate)
 	f.Post("/admin/friends/:id/delete", app.requireAdmin, app.adminDelete)
@@ -207,7 +212,7 @@ func (a *App) loadTemplates() {
 		"version": func() string { return bootVersion },
 	}
 	a.tpl = map[string]*template.Template{}
-	for _, name := range []string{"home", "letter", "admin", "edit", "error"} {
+	for _, name := range []string{"home", "letter", "admin", "edit", "error", "maintenance"} {
 		a.tpl[name] = template.Must(template.New("").Funcs(funcs).ParseFS(webFS, "web/templates/layout.html", "web/templates/flowers.html", "web/templates/vibes.html", "web/templates/"+name+".html"))
 	}
 }

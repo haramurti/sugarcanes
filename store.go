@@ -124,6 +124,11 @@ CREATE TABLE IF NOT EXISTS photos (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS photos_friend_idx ON photos(friend_id);
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+ALTER TABLE settings ENABLE ROW LEVEL SECURITY;
 -- move single photos from before the photo strip into the photos table
 INSERT INTO photos (friend_id, path) SELECT id, photo_path FROM friends WHERE photo_path <> '';
 UPDATE friends SET photo_path = '' WHERE photo_path <> '';`)

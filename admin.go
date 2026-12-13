@@ -297,7 +297,11 @@ func (a *App) admin(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return a.render(c, "admin", fiber.Map{"Title": "Writing Desk", "Friends": friends, "Replies": replies,
+	resting, err := a.store.Maintenance()
+	if err != nil {
+		return err
+	}
+	return a.render(c, "admin", fiber.Map{"Title": "Writing Desk", "Friends": friends, "Replies": replies, "Resting": resting,
 		"Notice": c.Query("ok"), "NoStorage": a.media == nil})
 }
 
@@ -389,6 +393,7 @@ func (a *App) adminDelete(c *fiber.Ctx) error {
 //   PUT/DELETE the same way for /character and /weather pictures
 //   PUT    /api/admin/friends/:id/song     upload/replace song (multipart field "file")
 //   DELETE /api/admin/friends/:id/song
+//   PUT    /api/admin/maintenance          {"on": true} hides the letters behind the maintenance page
 //   GET    /api/admin/replies              all replies, newest first
 
 func (a *App) requireAPI(c *fiber.Ctx) error {
@@ -422,6 +427,18 @@ func (a *App) apiInput(c *fiber.Ctx) (FriendInput, error) {
 }
 
 func (a *App) mountAPI(r fiber.Router) {
+	r.Put("/maintenance", func(c *fiber.Ctx) error {
+		var in struct {
+			On bool `json:"on"`
+		}
+		if err := c.BodyParser(&in); err != nil {
+			return apiErr(c, fiber.NewError(fiber.StatusBadRequest, "invalid JSON: "+err.Error()))
+		}
+		if err := a.store.SetMaintenance(in.On); err != nil {
+			return apiErr(c, err)
+		}
+		return c.JSON(fiber.Map{"on": in.On})
+	})
 	r.Get("/friends", func(c *fiber.Ctx) error {
 		fs, err := a.store.Friends()
 		if err != nil {
