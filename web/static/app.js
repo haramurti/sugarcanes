@@ -203,3 +203,75 @@ document.querySelectorAll('[data-player]').forEach(function (p) {
   };
   copy.src = img.getAttribute('src') + '?tint=1';
 });
+
+// Admin: drop a song on a friend's row, or on the song box of their letter.
+// The file goes straight to storage, so it isn't held to Vercel's upload limit.
+(function () {
+  var zones = document.querySelectorAll('[data-song-drop]');
+  if (!zones.length) return;
+  var hasFiles = function (e) { return e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types, 'Files') >= 0; };
+  var busy = 0;
+  // A near miss shouldn't make the browser leave the page to play the file.
+  ['dragover', 'drop'].forEach(function (t) {
+    window.addEventListener(t, function (e) { if (hasFiles(e) && !e.target.closest('input[type=file]')) e.preventDefault(); });
+  });
+  window.addEventListener('beforeunload', function (e) { if (busy) e.preventDefault(); });
+
+  var post = function (url, body) {
+    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          if (!r.ok || r.redirected) throw new Error(j.error || 'That didn’t work. Reload the page and try again.');
+          return j;
+        });
+      });
+  };
+  var send = function (url, type, file, onProgress) {
+    return new Promise(function (ok, no) {
+      var x = new XMLHttpRequest();
+      x.open('PUT', url);
+      x.setRequestHeader('Content-Type', type);
+      x.upload.onprogress = function (e) { if (e.lengthComputable) onProgress(Math.round(e.loaded / e.total * 100)); };
+      x.onload = function () { x.status < 300 ? ok() : no(new Error('The upload was refused. Try again.')); };
+      x.onerror = function () { no(new Error('The upload was cut off. Check your connection and try again.')); };
+      x.send(file);
+    });
+  };
+
+  zones.forEach(function (z) {
+    var note = z.querySelector('[data-song-note]'), input = z.querySelector('input[type=file]');
+    var say = function (text, state) { note.textContent = text; z.dataset.state = state; };
+    var upload = function (file) {
+      if (!file || z.dataset.state === 'busy') return;
+      if (z.dataset.hasSong === '1' && !confirm('Replace the song in ' + z.dataset.friend + '’s letter with “' + file.name + '”?')) return;
+      var base = '/admin/friends/' + z.dataset.songDrop + '/song/';
+      var save = z.closest('form') && z.closest('form').querySelector('button[type=submit]');
+      busy++; if (save) save.disabled = true;
+      say('Uploading ' + file.name + '…', 'busy');
+      post(base + 'start', { name: file.name, size: file.size }).then(function (s) {
+        return send(s.url, s.type, file, function (p) { say('Uploading ' + file.name + ' · ' + p + '%', 'busy'); })
+          .then(function () { return post(base + 'finish', { path: s.path }); });
+      }).then(function () {
+        z.dataset.hasSong = '1';
+        say('Song saved: ' + file.name, 'done');
+        var box = document.querySelector('[data-song-current]');
+        if (box) {
+          box.hidden = false;
+          var a = box.querySelector('audio'); a.src = a.dataset.src + '?t=' + Date.now();
+          box.querySelector('input').checked = false;
+        }
+      }).catch(function (err) { say(err.message, 'error'); })
+        .then(function () { busy--; if (save) save.disabled = false; });
+    };
+    var depth = 0;
+    z.addEventListener('dragenter', function (e) { if (hasFiles(e)) { e.preventDefault(); depth++; z.classList.add('dropping'); } });
+    z.addEventListener('dragleave', function (e) { if (hasFiles(e) && --depth <= 0) { depth = 0; z.classList.remove('dropping'); } });
+    z.addEventListener('dragover', function (e) { if (hasFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+    z.addEventListener('drop', function (e) {
+      if (!hasFiles(e)) return;
+      e.preventDefault(); depth = 0; z.classList.remove('dropping');
+      upload(e.dataTransfer.files[0]);
+    });
+    if (input) input.addEventListener('change', function () { var f = input.files[0]; input.value = ''; upload(f); });
+  });
+})();

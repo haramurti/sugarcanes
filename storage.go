@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -91,4 +92,46 @@ func (s *Storage) SignedURL(path string, ttl time.Duration) (string, error) {
 		return "", errors.New("storage: no signed URL in response")
 	}
 	return s.base + r.SignedURL, nil
+}
+
+// SignedUploadURL returns a one-time link a browser can PUT a single new file to.
+func (s *Storage) SignedUploadURL(path string) (string, error) {
+	out, err := s.do(http.MethodPost, "/object/upload/sign/"+url.PathEscape(s.bucket)+"/"+escapePath(path), "application/json", strings.NewReader("{}"))
+	if err != nil {
+		return "", err
+	}
+	var r struct {
+		URL string `json:"url"`
+	}
+	if err := json.Unmarshal(out, &r); err != nil || r.URL == "" {
+		return "", errors.New("storage: no upload URL in response")
+	}
+	return s.base + r.URL, nil
+}
+
+// Head returns the first bytes of a stored file and its full size.
+func (s *Storage) Head(path string) ([]byte, int64, error) {
+	req, err := http.NewRequest(http.MethodGet, s.base+"/object/"+url.PathEscape(s.bucket)+"/"+escapePath(path), nil)
+	if err != nil {
+		return nil, 0, err
+	}
+	req.Header.Set("Authorization", "Bearer "+s.key)
+	req.Header.Set("apikey", s.key)
+	req.Header.Set("Range", "bytes=0-511")
+	res, err := s.http.Do(req)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer res.Body.Close()
+	if res.StatusCode >= 300 {
+		return nil, 0, fmt.Errorf("storage: reading %s: %d", path, res.StatusCode)
+	}
+	size := res.ContentLength
+	if cr := res.Header.Get("Content-Range"); cr != "" { // "bytes 0-511/12345"
+		if n, err := strconv.ParseInt(cr[strings.LastIndex(cr, "/")+1:], 10, 64); err == nil {
+			size = n
+		}
+	}
+	head, err := io.ReadAll(io.LimitReader(res.Body, 512))
+	return head, size, err
 }

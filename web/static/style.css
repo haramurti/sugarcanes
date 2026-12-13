@@ -665,3 +665,15 @@ body.w-lock { overflow: hidden; }
 .rest-switch { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; margin: 0 0 20px; }
 .rest-switch p { margin: 0; }
 .rest-switch .btn { width: auto; margin: 0; }
+
+/* ---------- Drag and drop songs ---------- */
+.song-drop { display: grid; justify-items: center; gap: 4px; padding: 22px 16px; border: 1.5px dashed var(--label-2); border-radius: 12px; text-align: center; cursor: pointer; transition: background .15s, border-color .15s; }
+.song-drop:hover, .song-drop.dropping { background: var(--fill); border-color: var(--accent-text); }
+.song-drop:focus-within { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.song-drop [data-song-note] { font-weight: 400; color: var(--label-2); overflow-wrap: anywhere; }
+.row.dropping { background: var(--fill); box-shadow: inset 0 0 0 2px var(--accent-text); }
+.row [data-song-note] { font-size: .9375rem; color: var(--label-2); overflow-wrap: anywhere; }
+.row [data-song-note]:empty { display: none; }
+[data-state=done] [data-song-note] { color: var(--label); }
+[data-state=error] [data-song-note] { color: var(--red); }
+.media-current[hidden] { display: none; }

@@ -67,13 +67,15 @@
       <section aria-labelledby="f-h">
         <h2 id="f-h" class="section-header">Friends ({{len .Friends}})</h2>
         {{if .Friends}}
+        {{if not .NoStorage}}<p class="hint">Drop a song file on a name to add it to that letter.</p>{{end}}
         <ul class="list">
           {{range .Friends}}
-          <li><a class="row" href="/admin/friends/{{.ID}}">
+          <li><a class="row" href="/admin/friends/{{.ID}}" draggable="false"{{if not $.NoStorage}} data-song-drop="{{.ID}}" data-friend="{{.Name}}" data-has-song="{{if .SongPath}}1{{end}}"{{end}}>
             <span class="avatar" style="--h: {{hue .Name}}">{{initial .Name}}</span>
             <span class="row-text"><span class="row-title">{{.Name}}</span>
             <span class="row-code">{{if .Code}}{{.Code}}{{else}}code not saved yet{{end}}</span>
-            <span class="row-sub">/f/{{.Slug}} · {{if .OpenedAt}}opened{{else}}not opened{{end}} · {{.ReplyCount}} replies</span></span>
+            <span class="row-sub">/f/{{.Slug}} · {{if .OpenedAt}}opened{{else}}not opened{{end}} · {{.ReplyCount}} replies · {{if .SongPath}}has a song{{else}}no song yet{{end}}</span>
+            <span data-song-note role="status"></span></span>
             <svg class="chevron" viewBox="0 0 8 14" aria-hidden="true"><path d="M1 1l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </a></li>
           {{end}}

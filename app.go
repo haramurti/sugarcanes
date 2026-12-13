@@ -164,6 +164,8 @@ func New() (*fiber.App, error) {
 	f.Post("/admin/maintenance", app.requireAdmin, app.adminMaintenance)
 	f.Get("/admin/friends/:id", app.requireAdmin, app.adminEdit)
 	f.Post("/admin/friends/:id", app.requireAdmin, app.adminUpdate)
+	f.Post("/admin/friends/:id/song/start", app.requireAdmin, app.songStart)
+	f.Post("/admin/friends/:id/song/finish", app.requireAdmin, app.songFinish)
 	f.Post("/admin/friends/:id/delete", app.requireAdmin, app.adminDelete)
 
 	app.mountAPI(f.Group("/api/admin", app.requireAPI))

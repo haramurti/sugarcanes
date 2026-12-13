@@ -15,13 +15,17 @@
       <details class="addon"{{if or .Friend.SongPath .Friend.SongTitle}} open{{end}}>
         <summary><span>Song</span><span class="switch" aria-hidden="true"></span></summary>
         <div class="addon-body">
-          {{if .Friend.SongPath}}
-          <div class="media-current">
-            <audio controls preload="none" src="/f/{{.Friend.Slug}}/song"></audio>
+          <div class="media-current" data-song-current{{if not .Friend.SongPath}} hidden{{end}}>
+            <audio controls preload="none" data-src="/f/{{.Friend.Slug}}/song"{{if .Friend.SongPath}} src="/f/{{.Friend.Slug}}/song"{{end}}></audio>
             <label class="check"><input type="checkbox" name="remove_song" value="1"> Remove this song</label>
           </div>
+          {{if not .NoStorage}}
+          <label class="song-drop" data-song-drop="{{.Friend.ID}}" data-friend="{{.Friend.Name}}" data-has-song="{{if .Friend.SongPath}}1{{end}}">
+            <span>Drop a song here, or click to choose one</span>
+            <span data-song-note role="status">MP3, M4A, AAC, OGG or WAV, max 25 MB. Saves right away.</span>
+            <input class="sr-only" type="file" accept="audio/*">
+          </label>
           {{end}}
-          <label>{{if .Friend.SongPath}}Replace song{{else}}Song file{{end}} <span class="opt">(MP3, M4A, max 25 MB)</span><input class="field file" name="song" type="file" accept="audio/*"></label>
           <label>Song title<input class="field" name="song_title" value="{{.Friend.SongTitle}}" maxlength="120"></label>
           <label>Artist<input class="field" name="song_artist" value="{{.Friend.SongArtist}}" maxlength="120"></label>
           <label>Why this song<input class="field" name="song_note" value="{{.Friend.SongNote}}" maxlength="200" placeholder="It reminds me of…"></label>
