@@ -720,3 +720,41 @@ body.w-lock { overflow: hidden; }
 @media (max-width: 600px) { .flake.wide { display: none; } .dove { width: 40px; } .dove-b { width: 31px; } }
 @media (prefers-reduced-motion: reduce) { .winter { display: none; } }
 @media print { .winter { display: none; } }
+
+
+/* ---------- Special edition: snowstorm at dusk ---------- */
+/* Always dark and blue, whatever the phone's own theme is. */
+:root:has(.storm) {
+  color-scheme: dark;
+  --bg: #0d141e; --bg-cell: rgba(27, 38, 53, .84); --paper: #17212f;
+  --label: #e6edf5; --label-2: rgba(204, 218, 233, .78); --placeholder: rgba(204, 218, 233, .62);
+  --separator: rgba(190, 208, 228, .18); --fill: rgba(150, 175, 205, .18);
+  --accent-fill: #dfe8f2; --accent-on: #101925; --accent-text: #e6edf5; --tint: rgba(170, 195, 225, .1);
+  --red: #ff8f88; --shadow: none; --rose: #a9a3bd; --sage: #7d92a6;
+}
+.storm-sky { position: fixed; inset: 0; z-index: -2; overflow: hidden; pointer-events: none;
+  background: radial-gradient(38vmax 38vmax at 76% 15%, rgba(206, 220, 238, .26), rgba(150, 175, 205, .08) 45%, transparent 70%),
+              linear-gradient(180deg, #0a1019 0%, #18253a 42%, #35465d 74%, #51617a 100%); }
+.storm-sky::before { content: ""; position: absolute; left: 76%; top: 15%; width: 74px; height: 74px; margin: -37px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(232, 239, 248, .75) 30%, rgba(214, 226, 241, .25) 62%, transparent 72%); }
+.storm-sky svg { position: absolute; left: 0; bottom: 0; width: 100%; height: 52%; }
+.ridge-far { fill: #3a4b63; opacity: .7; }
+.ridge-mid { fill: #26354a; opacity: .85; }
+.ridge-near { fill: #162131; }
+.storm canvas { position: fixed; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+.storm-back { z-index: -1; }
+.storm-front { z-index: 101; transition: opacity .3s; }
+body:has(.storm) .flake { display: none; }
+body:has(.storm) .letter { background: rgba(20, 30, 44, .8); box-shadow: inset 0 0 0 .5px var(--separator); }
+body:has(.storm) .strip { background: #dfe7f0; }
+body:has(.storm) .strip figcaption { color: #1a2534; }
+/* Room to scroll the last button clear of the snow. */
+body:has(.storm) .page { padding-bottom: calc(26vh + 40px); }
+/* The snow steps aside while a reply is being typed. */
+body:has(textarea:focus) .storm-front { opacity: 0; }
+body:has(.storm) .w-hint { bottom: calc(23vh + 8px); }
+body:has(.storm) .w-a, body:has(.storm) .w-c { background: linear-gradient(180deg, #080d15, #1a2739 75%, #2b3b51); }
+body:has(.storm) .w-b, body:has(.storm) .w-e, body:has(.storm) .w-unseal { background: linear-gradient(180deg, #8698ad, #c3cedb); }
+body:has(.storm) .w-b .w-glow, body:has(.storm) .w-e .w-glow { background: radial-gradient(60% 45% at 20% 10%, rgba(255,255,255,.25), transparent 70%); }
+body:has(.storm) .w-b, body:has(.storm) .w-e { color: #111a26; --mute-l: #253244; }
+@media print { .storm { display: none; } }

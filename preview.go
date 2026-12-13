@@ -19,6 +19,10 @@ func (a *App) mountPreview(f *fiber.App, assets string) {
 			Letter:    "Hi you.\n\nI’ve been meaning to write this for a long time. Thank you for every late-night call, every terrible joke, and every time you showed up without me having to ask.\n\nI hope we stay like this for a long, long time.",
 			SongTitle: "Late Drive Home", SongArtist: "Someone", SongNote: "Every time this plays I think of our drive home.",
 			PhotoNote: "that night at the beach"}
+		// ?storm=1 shows the special edition.
+		if c.Query("storm") == "1" {
+			fr.Slug = "valen"
+		}
 		if c.Query("vibes") != "0" {
 			fr.Vibes = map[string]string{}
 			for _, v := range vibeKinds {

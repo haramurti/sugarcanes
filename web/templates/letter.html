@@ -1,6 +1,7 @@
 {{define "content"}}
 {{template "winter"}}
 {{$f := .Friend}}{{$m := .Media}}
+{{if $f.Storm}}{{template "storm"}}{{end}}
 {{if not .Sent}}
 <div class="wrapped" data-wrapped role="dialog" aria-modal="true" aria-label="A little intro">
   <div class="w-bars" aria-hidden="true"></div>

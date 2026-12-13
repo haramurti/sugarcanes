@@ -61,6 +61,12 @@ func (f *Friend) MediaPath(kind string) string {
 	return ""
 }
 
+// specialEditions are the letters that get the snowstorm and the sad blue dusk.
+var specialEditions = map[string]bool{"nabila": true, "valen": true}
+
+// Storm reports whether the letter page shows the snowstorm.
+func (f *Friend) Storm() bool { return specialEditions[f.Slug] }
+
 type Reply struct {
 	ID        int64     `json:"id"`
 	FriendID  int64     `json:"friend_id"`

@@ -77,3 +77,15 @@
   <span class="dove dove-a"><svg viewBox="0 -6 66 42"><use href="#v-dove"/></svg></span>
   <span class="dove dove-b"><svg viewBox="0 -6 66 42"><use href="#v-dove"/></svg></span>
 </div>{{end}}
+
+{{define "storm"}}<div class="storm" data-storm aria-hidden="true">
+  <div class="storm-sky">
+    <svg viewBox="0 0 1200 420" preserveAspectRatio="xMidYMax slice">
+      <path class="ridge-far" d="M0 210C90 170 150 120 240 150S390 230 480 180 640 80 740 130 880 220 970 180 1110 110 1200 150V420H0Z"/>
+      <path class="ridge-mid" d="M0 290C120 250 210 220 320 255S520 320 640 270 860 200 960 245 1120 290 1200 250V420H0Z"/>
+      <path class="ridge-near" d="M0 350C160 310 300 330 440 345S760 320 900 335 1100 350 1200 325V420H0Z"/>
+    </svg>
+  </div>
+  <canvas class="storm-back"></canvas>
+  <canvas class="storm-front"></canvas>
+</div>{{end}}
