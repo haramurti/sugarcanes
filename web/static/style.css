@@ -722,7 +722,7 @@ body.w-lock { overflow: hidden; }
 @media print { .winter { display: none; } }
 
 
-/* ---------- Special edition: snowstorm at dusk ---------- */
+/* ---------- Special edition: snowfall at dusk ---------- */
 /* Always dark and blue, whatever the phone's own theme is. */
 :root:has(.storm) {
   color-scheme: dark;
@@ -748,11 +748,8 @@ body:has(.storm) .flake { display: none; }
 body:has(.storm) .letter { background: rgba(20, 30, 44, .8); box-shadow: inset 0 0 0 .5px var(--separator); }
 body:has(.storm) .strip { background: #dfe7f0; }
 body:has(.storm) .strip figcaption { color: #1a2534; }
-/* Room to scroll the last button clear of the snow. */
-body:has(.storm) .page { padding-bottom: calc(26vh + 40px); }
 /* The snow steps aside while a reply is being typed. */
 body:has(textarea:focus) .storm-front { opacity: 0; }
-body:has(.storm) .w-hint { bottom: calc(23vh + 8px); }
 body:has(.storm) .w-a, body:has(.storm) .w-c { background: linear-gradient(180deg, #080d15, #1a2739 75%, #2b3b51); }
 body:has(.storm) .w-b, body:has(.storm) .w-e, body:has(.storm) .w-unseal { background: linear-gradient(180deg, #8698ad, #c3cedb); }
 body:has(.storm) .w-b .w-glow, body:has(.storm) .w-e .w-glow { background: radial-gradient(60% 45% at 20% 10%, rgba(255,255,255,.25), transparent 70%); }

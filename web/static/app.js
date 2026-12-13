@@ -292,7 +292,7 @@ document.querySelectorAll('form[data-changed-only]').forEach(function (f) {
   });
 });
 
-// Special edition: a snowstorm that settles into drifts along the bottom.
+// Special edition: slow, steady snowfall.
 // Most snow falls behind the letter so the words stay readable; some falls in front.
 (function () {
   var root = document.querySelector('[data-storm]');
@@ -301,7 +301,7 @@ document.querySelectorAll('form[data-changed-only]').forEach(function (f) {
   var b = back.getContext('2d'), f = front.getContext('2d');
   var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   var intro = document.querySelector('[data-wrapped]');
-  var W = 0, H = 0, STEP = 4, pile = [], cap = [], flakes = [], last = 0, clock = 0;
+  var W = 0, H = 0, flakes = [], last = 0, clock = 0;
 
   // One soft flake, drawn once and stamped everywhere: much cheaper than shapes.
   var dot = document.createElement('canvas'); dot.width = dot.height = 32;
@@ -311,15 +311,11 @@ document.querySelectorAll('form[data-changed-only]').forEach(function (f) {
     c.fillStyle = g; c.fillRect(0, 0, 32, 32);
   })(dot.getContext('2d'));
 
-  // Uneven drifts: never a flat line. Full height is a fifth of the screen.
-  function shape(x) {
-    return .68 + .15 * Math.sin(x / 97 + 1) + .1 * Math.sin(x / 41 + 4) + .07 * Math.sin(x / 211);
-  }
   function reset(p, anywhere) {
     var near = Math.random(); near *= near; // mostly small, a few big ones close by
     p.front = Math.random() < .2;
     p.r = p.front ? 1 + near * 3.2 : .8 + near * 2.4;
-    p.v = 130 + near * 230 + Math.random() * 40;
+    p.v = 32 + near * 42 + Math.random() * 14;
     p.a = .5 + near * .45;
     p.sway = Math.random() * 6.28;
     p.x = Math.random() * W;
@@ -327,35 +323,12 @@ document.querySelectorAll('form[data-changed-only]').forEach(function (f) {
     return p;
   }
   function size() {
-    var w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, 1.5), widthChanged = w !== W;
+    var w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, 1.5);
     W = w; H = h;
     [back, front].forEach(function (c) { c.width = W * dpr; c.height = H * dpr; c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0); });
-    var n = Math.ceil(W / STEP) + 2, old = pile;
-    cap = []; pile = [];
-    for (var i = 0; i < n; i++) {
-      cap[i] = H * .2 * shape(i * STEP);
-      // A phone's address bar changes only the height: keep the snow that is there.
-      pile[i] = still ? cap[i] : Math.min(cap[i], widthChanged || !old.length ? cap[i] * .22 : old[i]);
-    }
-    var want = still ? 0 : Math.round(Math.min(1100, Math.max(560, W * H / 700)));
+    var want = Math.round(Math.min(480, Math.max(210, W * H / 1700)));
     while (flakes.length < want) flakes.push(reset({}, true));
     flakes.length = want;
-  }
-  function settle(p) {
-    var c = Math.round(p.x / STEP), spread = 5;
-    for (var i = c - spread; i <= c + spread; i++) {
-      if (i < 0 || i >= pile.length) continue;
-      var room = 1 - pile[i] / cap[i];
-      if (room > 0) pile[i] += p.r * .55 * room * (1 - Math.abs(i - c) / (spread + 1));
-    }
-  }
-  function smooth() {
-    for (var i = 1; i < pile.length - 1; i++) pile[i] += ((pile[i - 1] + pile[i + 1]) / 2 - pile[i]) * .04;
-  }
-  function drift(ctx, scale, mirrored, fill) {
-    ctx.beginPath(); ctx.moveTo(0, H);
-    for (var i = 0; i < pile.length; i++) ctx.lineTo(i * STEP, H - pile[mirrored ? pile.length - 1 - i : i] * scale);
-    ctx.lineTo(W, H); ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
   }
   function draw() {
     b.clearRect(0, 0, W, H); f.clearRect(0, 0, W, H);
@@ -364,25 +337,17 @@ document.querySelectorAll('form[data-changed-only]').forEach(function (f) {
       var ctx = p.front || covered ? f : b;
       ctx.globalAlpha = p.a; ctx.drawImage(dot, p.x - p.r * 1.5, p.y - p.r * 1.5, p.r * 3, p.r * 3);
     });
-    f.globalAlpha = 1;
-    var g = f.createLinearGradient(0, H * .8, 0, H);
-    g.addColorStop(0, '#f1f6fc'); g.addColorStop(1, '#a9bbd0');
-    drift(f, 1.12, true, 'rgba(142,163,188,.75)');
-    drift(f, 1, false, g);
   }
   function frame(now) {
     var dt = Math.max(0, Math.min(.05, (now - last) / 1000 || 0)); last = now; clock += dt;
-    // Wind that leans one way, with gusts.
-    var wind = 110 + 70 * Math.sin(clock * .31) + 110 * Math.max(0, Math.sin(clock * .83 + 2));
+    var wind = 9 + 8 * Math.sin(clock * .2);
     flakes.forEach(function (p) {
-      p.vx = wind * (p.v / 190) + 22 * Math.sin(clock * 1.7 + p.sway);
-      p.x += p.vx * dt; p.y += p.v * dt;
-      var i = Math.round(p.x / STEP), top = i >= 0 && i < pile.length ? pile[i] : 0;
-      if (p.y >= H - top) { settle(p); reset(p); }
+      p.x += (wind * p.v / 50 + 9 * Math.sin(clock * .7 + p.sway)) * dt; p.y += p.v * dt;
+      if (p.y > H + 8) reset(p);
       else if (p.x > W + 8) p.x = -8;
       else if (p.x < -8) p.x = W + 8;
     });
-    smooth(); draw();
+    draw();
     requestAnimationFrame(frame);
   }
   addEventListener('resize', function () { size(); if (still) draw(); });
