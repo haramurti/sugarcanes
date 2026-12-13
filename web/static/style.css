@@ -677,3 +677,46 @@ body.w-lock { overflow: hidden; }
 [data-state=done] [data-song-note] { color: var(--label); }
 [data-state=error] [data-song-note] { color: var(--red); }
 .media-current[hidden] { display: none; }
+
+/* ---------- Christmas: light snow and two doves ---------- */
+/* One blue-grey that reads on both the black and the white screens. Only
+   transforms move, so scrolling stays smooth. */
+.winter { position: fixed; inset: 0; z-index: 101; overflow: hidden; pointer-events: none; color: #a9bccf; }
+.flake { position: absolute; top: -20px; width: var(--s); height: var(--s); opacity: .5; animation: snow var(--t) linear var(--d) infinite; }
+.flake:not(.star) { border-radius: 50%; background: currentColor; }
+.flake svg { display: block; width: 100%; height: 100%; }
+@keyframes snow {
+  from { transform: translate3d(0, 0, 0) rotate(0); }
+  25% { transform: translate3d(var(--x), 27vh, 0) rotate(60deg); }
+  50% { transform: translate3d(0, 54vh, 0) rotate(120deg); }
+  75% { transform: translate3d(calc(var(--x) * -1), 81vh, 0) rotate(180deg); }
+  to { transform: translate3d(0, calc(100vh + 40px), 0) rotate(240deg); }
+}
+.dove { position: absolute; left: 0; width: 46px; opacity: .85; fill: #fff; stroke: #8fa3b7; stroke-width: 1.5; }
+.dove svg { display: block; width: 100%; overflow: visible; }
+.dove-a { top: 13%; animation: dove-right 44s linear 3s infinite both; }
+.dove-b { top: 22%; width: 34px; animation: dove-left 58s linear 24s infinite both; }
+.dove-b svg { transform: scaleX(-1); }
+#v-dove .wing { transform-origin: 33px 27px; animation: flap .9s ease-in-out infinite alternate; }
+#v-dove .wing.far { transform-origin: 39px 25px; }
+#v-dove .eye { fill: #5d6f80; stroke: none; }
+#v-dove .twig { fill: none; stroke: #8da387; }
+@keyframes flap { from { transform: scaleY(1); } to { transform: scaleY(.3) skewX(-14deg); } }
+/* Each crosses in about a third of its cycle, then stays out of sight. */
+@keyframes dove-right {
+  0% { transform: translate3d(-60px, 0, 0); }
+  9% { transform: translate3d(25vw, -18px, 0); }
+  18% { transform: translate3d(52vw, 8px, 0); }
+  27% { transform: translate3d(79vw, -14px, 0); }
+  36%, 100% { transform: translate3d(calc(100vw + 60px), -30px, 0); }
+}
+@keyframes dove-left {
+  0% { transform: translate3d(calc(100vw + 60px), 0, 0); }
+  9% { transform: translate3d(74vw, 12px, 0); }
+  18% { transform: translate3d(48vw, -10px, 0); }
+  27% { transform: translate3d(22vw, 6px, 0); }
+  36%, 100% { transform: translate3d(-60px, -16px, 0); }
+}
+@media (max-width: 600px) { .flake.wide { display: none; } .dove { width: 40px; } .dove-b { width: 31px; } }
+@media (prefers-reduced-motion: reduce) { .winter { display: none; } }
+@media print { .winter { display: none; } }
