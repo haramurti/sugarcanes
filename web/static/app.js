@@ -275,3 +275,19 @@ document.querySelectorAll('[data-player]').forEach(function (p) {
     if (input) input.addEventListener('change', function () { var f = input.files[0]; input.value = ''; upload(f); });
   });
 })();
+
+// Admin: save only the text that was edited on this page. Otherwise a tab opened
+// before someone else filled the letter in would overwrite it with old blanks.
+document.querySelectorAll('form[data-changed-only]').forEach(function (f) {
+  var skipped = [];
+  f.addEventListener('submit', function (e) {
+    if (e.defaultPrevented) return;
+    f.querySelectorAll('input.field:not([type=file]), textarea').forEach(function (i) {
+      if (!i.disabled && i.value === i.defaultValue) { i.disabled = true; skipped.push(i); }
+    });
+  });
+  window.addEventListener('pageshow', function () {
+    skipped.forEach(function (i) { i.disabled = false; }); skipped = [];
+    f.querySelector('button[type=submit]').disabled = false;
+  });
+});

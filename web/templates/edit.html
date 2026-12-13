@@ -7,7 +7,7 @@
   <h1 class="large-title">{{.Friend.Name}}</h1>
 
   <div class="admin-grid">
-    <form class="card form" method="post" action="/admin/friends/{{.Friend.ID}}" enctype="multipart/form-data">
+    <form class="card form" method="post" action="/admin/friends/{{.Friend.ID}}" enctype="multipart/form-data" data-changed-only>
       <label>Friend’s name<input class="field" name="name" value="{{.Friend.Name}}" required maxlength="60"></label>
       <label>Password{{if not .Friend.Code}} <span class="opt">(the old one wasn’t saved as text; leave blank to keep it)</span>{{end}}<input class="field" name="password" value="{{.Friend.Code}}" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
             <label>Letter<textarea class="field textarea letter-input" name="letter" rows="16">{{.Friend.Letter}}</textarea></label>
