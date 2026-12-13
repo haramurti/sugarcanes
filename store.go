@@ -1,15 +1,18 @@
 package sugarcubes
 
 import (
+	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"regexp"
 	"strings"
 	"time"
 
-	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/stdlib"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -78,10 +81,22 @@ type Reply struct {
 type Store struct{ db *sql.DB }
 
 func OpenStore(dsn string) (*Store, error) {
-	db, err := sql.Open("pgx", dsn)
+	cfg, err := pgx.ParseConfig(dsn)
 	if err != nil {
 		return nil, err
 	}
+	if strings.HasSuffix(cfg.Host, ".pooler.supabase.com") {
+		// Port 5432 is Supabase's session mode: 15 connections in total, each held
+		// even while idle, so a burst of visitors locks everyone out. Port 6543
+		// (transaction mode) lends a connection per query. It can't keep prepared
+		// statements, hence the simple protocol.
+		cfg.Port = 6543
+		for _, fb := range cfg.Fallbacks {
+			fb.Port = 6543
+		}
+		cfg.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
+	}
+	db := stdlib.OpenDB(*cfg)
 	db.SetMaxOpenConns(10)
 	db.SetConnMaxIdleTime(5 * time.Minute)
 	if os.Getenv("VERCEL") != "" {
@@ -90,10 +105,35 @@ func OpenStore(dsn string) (*Store, error) {
 		db.SetMaxOpenConns(2)
 		db.SetConnMaxIdleTime(30 * time.Second)
 	}
-	if err := db.Ping(); err != nil {
+	for try := 1; ; try++ {
+		if err = db.Ping(); err == nil {
+			break
+		}
+		if try == 4 {
+			db.Close()
+			return nil, err
+		}
+		time.Sleep(time.Duration(try) * 500 * time.Millisecond)
+	}
+	// The schema statements lock the tables, so run them only when they changed,
+	// not every time a new instance starts.
+	mark := fmt.Sprintf("%x", sha256.Sum256([]byte(schema)))
+	var have string
+	if db.QueryRow(`SELECT value FROM settings WHERE key = 'schema'`).Scan(&have); have == mark {
+		return &Store{db}, nil
+	}
+	if _, err = db.Exec(schema); err == nil {
+		_, err = db.Exec(`INSERT INTO settings (key, value) VALUES ('schema', $1)
+			ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, mark)
+	}
+	if err != nil {
+		db.Close()
 		return nil, err
 	}
-	_, err = db.Exec(`
+	return &Store{db}, nil
+}
+
+const schema = `
 CREATE TABLE IF NOT EXISTS friends (
   id BIGSERIAL PRIMARY KEY,
   slug TEXT NOT NULL UNIQUE,
@@ -137,9 +177,7 @@ CREATE TABLE IF NOT EXISTS settings (
 ALTER TABLE settings ENABLE ROW LEVEL SECURITY;
 -- move single photos from before the photo strip into the photos table
 INSERT INTO photos (friend_id, path) SELECT id, photo_path FROM friends WHERE photo_path <> '';
-UPDATE friends SET photo_path = '' WHERE photo_path <> '';`)
-	return &Store{db}, err
-}
+UPDATE friends SET photo_path = '' WHERE photo_path <> '';`
 
 var nonSlug = regexp.MustCompile(`[^a-z0-9]+`)
 
